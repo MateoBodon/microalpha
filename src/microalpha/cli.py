@@ -146,6 +146,14 @@ def main() -> None:
         "verify", help="Verify schemas, chronology, cost identity, and receipt hashes."
     )
     verify_parser.add_argument("artifact_dir")
+    verify_parser.add_argument(
+        "--input",
+        dest="input_path",
+        help="Replay the market case from a trusted factor CSV, including calibration.",
+    )
+    subparsers.add_parser(
+        "replay-test", help="Challenge the market verifier on a synthetic ledger."
+    )
 
     args = parser.parse_args()
 
@@ -168,8 +176,25 @@ def main() -> None:
         )
         return
 
+    if args.cmd == "replay-test":
+        from .replay_challenge import challenge
+
+        print(json.dumps(challenge(), indent=2))
+        return
+
     if args.cmd == "verify":
-        print(json.dumps(verify_artifact_dir(args.artifact_dir), indent=2))
+        try:
+            report = verify_artifact_dir(args.artifact_dir, input_path=args.input_path)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OverflowError,
+        ) as exc:
+            parser.error(f"verification failed: {exc}")
+        print(json.dumps(report, indent=2, allow_nan=False))
         return
 
     t0 = time.time()

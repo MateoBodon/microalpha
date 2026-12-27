@@ -76,3 +76,12 @@ commands:
 
 
 Sources: `README.md`, `PROGRESS.md`, `docs/results_wrds.md`, `docs/results_wrds_smoke.md`, sample metrics under `artifacts/sample_flagship/`, `artifacts/sample_wfv/`, `artifacts/sample_wfv_holdout/`, and recent `docs/agent_runs/*/RESULTS.md`.
+
+## Independent market case replay
+
+The published ledger yields excess Sharpe of 0.8275 net and 0.7058 for
+both benchmarks. The paired 15-session interval for the difference spans
+−0.240 to +0.478. The original corrected mean differential return test
+remains p=0.4665. See docs/market-case.md for scope and commands.
+
+The 1,999 recorded maxima imply exactly 932 exceedances. All five path summaries and nine annual folds reconcile to the rounded ledger.

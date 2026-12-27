@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+- Added `microalpha replay-test` and independent market ledger verification,
+  including optional calibration replay from a trusted CSV with `verify --input`.
+- Distinguished v0.3 total-return ratios from daily cash-relative Sharpe.
+  Reported paired uncertainty and retained the original market-case receipt.
+- Checked all five path summaries, annual folds and cost assumptions. Enforced
+  p = 1 at a zero selection threshold and exposed skips in the verifier output.
+
 ## [0.3.0] - 2026-07-15
 
 ### Added

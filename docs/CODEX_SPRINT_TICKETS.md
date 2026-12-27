@@ -804,3 +804,12 @@
 - **Tests run:** `pytest -q`; `python scripts/check_data_policy.py`; `python scripts/check_docs_links.py`.
 - **Artifacts/logs:** `docs/assets/portfolio/validation_frontier.{csv,svg}`; `docs/agent_runs/20260714_220933_ticket-99_portfolio-presentation/`.
 - **Documentation updates:** `README.md`, `docs/portfolio_evidence_2026-07-11.md`, `PROGRESS.md`, `CHANGELOG.md`.
+
+## ticket-100 — Independent market replay
+
+Accept the clean synthetic ledger and reject 16 individually rehashed faults.
+Disclose the historical ratio, cash-relative result and paired uncertainty
+without changing the original generator or its published receipt.
+Run `python -m microalpha replay-test` and `pytest tests/test_market_replay.py`.
+
+Regression gates also reject altered headline and fold summaries, clock and source metadata, and a reported p below one at a zero threshold. Require explicit disclosure of any skipped ratio or statistic.

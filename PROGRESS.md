@@ -92,3 +92,10 @@ Ticket-18: Installed agentic system scaffold, restored repo-specific docs, and g
 
 ### Done
 - Ticket-99: rebuilt the public README around reproducible research workflow, evidence status, honest limitations, and a public-safe aggregate validation frontier. Added a provenance-bound evidence note and SVG/CSV source pair without exposing raw or licensed data. Run log: `docs/agent_runs/20260714_220933_ticket-99_portfolio-presentation/`.
+
+## 2026-12-26
+
+Ticket 100 adds an independent market ledger replay, cash-relative comparisons
+and 16 offline negative controls. See docs/market-case.md for evidence and limits.
+
+The first challenge exposed false passes for altered summaries and zero-threshold p-values. The revised verifier checks the clock, cost scenario, five paths and calendar folds. It reports skipped checks explicitly.

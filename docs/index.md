@@ -1,38 +1,40 @@
 # Microalpha
 
-**A quantitative engineering lab that turns market data into source-hashed,
-chronology-safe, costed evidence—and makes invalid backtests visibly fail.**
+A backtest can reproduce its own mistakes. Microalpha records the decisions,
+orders and costs in a daily ledger so a second implementation can check them.
 
-## Real-data result
+## How much risk did the strategy avoid?
 
-![Real-data market risk case](assets/market_case/market_case.svg)
+Over 2,198 sessions ending September 2025, the volatility target reduced
+maximum drawdown from 34.2% to 15.3% while returning 11.8% annualized,
+below the market's 15.1%. The historical report measured return relative
+to zero. Measured relative to cash, the strategy's Sharpe was 0.83 and
+both benchmarks scored 0.71. The paired 95% interval for the difference
+spans zero. The four-lookback test of differential return gave `p=0.4665`.
 
-The fixed market volatility-targeting case is evaluated out of sample from
-2017 through September 2025 with a one-session signal delay, target-position
-rebalancing, an explicit commission/spread/impact ledger, annual folds, a
-risk-matched baseline, block-bootstrap uncertainty, and max-statistic selection
-control.
+![A gap of 0.122 with uncertainty on either side of zero at every block length](assets/replay_intervals.svg)
 
-It reduced maximum drawdown from 34.2% to 15.3% and raised descriptive Sharpe
-from 0.83 to 1.04, but its differential return was not statistically significant
-after all four lookbacks were disclosed (`p=0.467`). Annualized return was
-11.8%, below the market's 15.1%. This is useful risk-engineering evidence; the
-investment claim is **none**.
+## Check the result
+
+The synthetic replay challenges the verifier with incorrect exposures,
+costs and benchmark returns whose hashes match their receipts. It catches
+all 16 injected errors. The clean ledger passes.
 
 ```bash
 git clone https://github.com/MateoBodon/microalpha.git
 cd microalpha
+git switch feat/ticket-100-market-audit
 python -m pip install .
-python -m microalpha market-demo
+python -m microalpha replay-test
 python -m microalpha verify docs/assets/market_case
 ```
 
-Install from this repository or a signed GitHub release; the namesake package on PyPI is an unrelated third-party project.
+Use this checkout for the new commands. Install from this repository because the namesake package on PyPI is an unrelated third-party project.
 
 [Inspect the real-data method, daily ledger, folds, source manifest, and
 receipt →](market-case.md)
 
-## Correctness proof
+## Can an audit spot a known error?
 
 ![Audit Lab paired results](assets/audit_lab/audit_lab.svg)
 
@@ -48,7 +50,7 @@ python -m microalpha verify docs/assets/audit_lab
 All Audit Lab values are synthetic software-test outputs, never market or alpha
 claims.
 
-## Product path
+## Guide to the evidence
 
 1. [Market Risk Case](market-case.md) — real data, baselines, costs, folds,
    uncertainty, lineage, and honest inference.
