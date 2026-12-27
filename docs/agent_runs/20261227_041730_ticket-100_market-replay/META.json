@@ -1,0 +1,22 @@
+{
+  "run_name": "20261227_041730_ticket-100_market-replay",
+  "ticket_id": "ticket-100",
+  "started_at_utc": "2026-12-27T04:17:30Z",
+  "finished_at_utc": "2026-12-27T04:38:14Z",
+  "git_sha_before": "35b5353144adf2a53e03206be183e95b1491cc78",
+  "git_sha_after": "99460745625a37bd7ff4b15d7d1fbd63595ac747",
+  "branch_name": "feat/ticket-100-market-audit",
+  "host_env_notes": "macOS arm64 / Python 3.12 / source replay and documentation",
+  "dataset_id": "market-risk-case-v1-and-synthetic-controls",
+  "config_paths": [],
+  "config_sha256": {},
+  "artifact_paths": [
+    "docs/assets/replay_intervals.svg"
+  ],
+  "report_paths": [
+    "README.md",
+    "docs/market-case.md",
+    "docs/PORTFOLIO_IMPACT_BRIEF.md"
+  ],
+  "web_sources": []
+}
