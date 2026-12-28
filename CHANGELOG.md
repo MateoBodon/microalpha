@@ -10,9 +10,8 @@ All notable changes to this project will be documented in this file. The format 
 - Added a strict daily panel with prior membership, warmup history,
   decision timestamps, execution after the decision and joint position
   limits. Added checks for capital, financing, turnover and solvency.
-- Added [a reader](docs/assets/folds.html) and
-  [reconstruction instructions](docs/rolling-accounts.md) for the
-  synthetic accounts. The training draws stay separate from test returns.
+- Documented [how to link independent accounts](docs/rolling-accounts.md).
+  Training draws stay separate from test returns.
 - Moved the sample Make outputs to `artifacts/_local`. Each report now
   defaults to its run directory. The new single-account summary distinguishes
   resampled Sharpe ratios, the cost of a fill and the cost of holding a short.
@@ -28,8 +27,10 @@ All notable changes to this project will be documented in this file. The format 
 - Checked all five path summaries, annual folds and cost assumptions. Enforced
   p = 1 at an exact zero threshold and distinguished a rounded zero.
   Used the source to check signs at the floor and identify the winner before rounding.
-- Added `verify --require-market`, optional `--input` with `--resample-seed`,
-  and an interactive guide to the 16 edits from `replay-test --details`.
+- Added `verify --require-market` and optional `--input` with `--resample-seed`.
+- Updated the [market comparison](docs/market-case.md) and limited the
+  documentation build to named guides, the stylesheet and an interval
+  chart. Removed generated demonstrations from the guide.
 - Updated the source installation and API examples. Flagged date overlap,
   balance resets and signal timing in the historical rolling examples.
 

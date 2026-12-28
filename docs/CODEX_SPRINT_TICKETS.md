@@ -821,8 +821,8 @@ the original diagnosis. For the strict daily panel, use only the history
 available for each decision, admit the whole batch at posted limits and
 reconcile the filled book. Keep training statistics separate.
 
-Accept a public synthetic example when the two execution modes reconcile
-to independently computed balances, choices and fills, the holdout
-calendar has no internal overlap and the sample reports leave the earlier
-files alone. See the [account guide](rolling-accounts.md) and
+Use the constructed example only as a regression test. Require both
+execution modes to reconcile to independently computed balances,
+choices and fills, a holdout calendar without internal overlap and
+sample reports that preserve the earlier files. See the [account guide](rolling-accounts.md) and
 [verification record](agent_runs/20261228_012325_ticket-101_rolling-accounts/TESTS.md).

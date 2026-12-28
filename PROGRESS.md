@@ -2,8 +2,13 @@
 
 ## 2026-12-28
 
-[Rolling accounts](docs/agent_runs/20261228_012325_ticket-101_rolling-accounts/RESULTS.md) records the repair and the
-[interactive comparison](docs/assets/folds.html). Fresh cash stays out of
+[Guide review](docs/agent_runs/20261228_043749_ticket-101_reading-guide/RESULTS.md)
+separated market evidence from software tests and narrowed the
+documentation build to the reader pages and two presentation files.
+The comparison and the recorded results are unchanged.
+
+[Rolling accounts](docs/agent_runs/20261228_012325_ticket-101_rolling-accounts/RESULTS.md) records the repair and
+[how to calculate returns](docs/architecture.md). Fresh cash stays out of
 the test returns. The new checks also distinguish an order decision from
 its monthly label and an increase in a short from the sale of a long.
 Review caught an incomplete comparison and a near-constant return

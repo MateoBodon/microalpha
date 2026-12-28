@@ -5,6 +5,12 @@
 - Large data directories (`data_sp500/`, `data_sp500_enriched/`) are present; avoid deep parsing in automation.
 
 ## Market case v1
+
+The code license does not establish redistribution rights for the factor
+input or its daily ledger. Keep both out of the documentation build.
+The site filter has no effect on source history or existing copies.
+Treat any new distribution of either file as a separate rights decision.
+
 The frozen report uses a zero hurdle in its Sharpe field, starts drawdown
 at the first close and assumes one-row availability. Its fixed publisher and
 headline copy describe only the reference snapshot. Never cite a custom
@@ -20,10 +26,10 @@ can overlap, cash resets can enter the return series and a late membership
 list can reach an earlier decision. An earlier short window assigned all
 four models the same zero score.
 
-The [current synthetic test](../docs/rolling-accounts.md) checks the fixes.
-Its membership history ends in December 2020, it assumes a fixed panel
-and known weekday calendar, and its immediate-or-cancel model can suppress
-all slippage. The independent test accounts have no exit trades between
+The revised tests check the [accounting rules](../docs/rolling-accounts.md).
+The sample membership history ends in December 2020. The tests assume
+a fixed panel and known weekday calendar. The immediate-or-cancel model
+can suppress all slippage. The independent test accounts have no exit trades between
 them. A continuous strategy would have different costs and holdings.
 
 A position check at the decision close cannot bound the marked value after
@@ -44,6 +50,6 @@ headline. Read zero Sharpe for a flat series as a display convention.
 ## Benchmark dates
 
 The historical active harness writes a fixed July 2026 measurement date.
-The [benchmark guide](../docs/benchmarks.md) marks the saved numbers as
-historical and profiles a scratch run separately. Do not use the old
-harness date as evidence of when a new run happened.
+Do not use that date as evidence of when a new run happened.
+The [benchmark guide](../docs/benchmarks.md) explains why the two old
+measurements cannot establish a speedup.

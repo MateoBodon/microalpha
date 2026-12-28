@@ -1,105 +1,69 @@
-# Architecture
+# Did the account earn that return?
 
-Microalpha has three paths through the code. Pick the one that answers
-your question.
+A new deposit can make a losing account look profitable. To measure
+what the portfolio earned, compare the closing balance with the capital
+that actually funded that session.
 
-| Question | Entry point | Evidence |
-| --- | --- | --- |
-| When does an order affect the portfolio? | `run` | Event simulation, trades and equity |
-| Do the synthetic controls expose known errors? | [Audit Lab](audit-lab.md) | Paired examples with deliberately injected mistakes |
-| Can a second implementation reconcile a daily ledger? | [Market Risk Case](market-case.md) | Recorded decisions, exposures, costs and annual results |
+The [US market study](market-case.md) follows one continuous portfolio.
+Its annual summaries share the same history. Microalpha's rolling
+simulator can instead start each test with cash and no inventory.
+That changes the denominator on the first day of every test.
 
-The market generator computes its own daily paths. Replaying that ledger
-checks its recorded arithmetic. To test the broker or the strategy callback,
-use the event engine.
+## Link returns across accounts
 
-## Two ways to account for time
+Let `C` denote an account's opening cash and `V` its value after fills,
+fees and the day's mark. The `linked_independent_folds_v1` format records
+the test identifier, opening cash and local balance alongside the
+linked index.
 
-A [single run](examples.md#run-the-sample-portfolio) follows one book.
-A [rolling run](rolling-accounts.md) trains four candidates in each window
-of the example, selects from those training scores and resets both cash
-and inventory for the next test. The `FoldIndex` object compounds returns
-inside each account before moving to the next. It stores the original balances
-and the linked levels together.
-
-The strict daily path waits for the complete panel. It prices the carried
-shorts at today’s close, charges one day of borrowing, applies scheduled
-fills and records a mark. The strategy can then size orders. The
-[clock guide](leakage-safety.md) distinguishes the prices used to rank
-stocks from the close used to size a position.
-
-## Follow one order
-
-Call `run()` on `microalpha.engine.Engine(data, strategy, portfolio, broker, rng=None)`.
-The usual broker is `microalpha.broker.SimulatedBroker(executor)`. Its
-`plan` and `materialize` methods separate scheduling from filling.
-
-Suppose a strategy requests five shares on Monday. The next two events
-for that symbol arrive on Tuesday and Thursday. A two-slice TWAP plan
-assigns three shares to Tuesday and two to Thursday. Wednesday's event
-for another symbol cannot release Thursday's slice.
-
-1. The data handler streams a `MarketEvent`. `Engine` rejects a timestamp
-   earlier than its clock. Multiple symbols can share a timestamp.
-2. The portfolio marks its positions. The engine processes queued slices
-   matching both the symbol and the time. A fill updates the portfolio
-   before the strategy sees this event.
-3. The engine calls `strategy.on_market(event)`. Each returned `SignalEvent`
-   must have the current timestamp.
-4. The ordinary event path calls `portfolio.on_signal(signal)`. The
-   strict daily path sizes the batch with `daily_orders`. Both routes
-   pass accepted orders to the broker for scheduling.
-5. The engine queues future plans. A slice due on the current event can
-   fill immediately if the executor permits it. A plan dated before the
-   event raises `LookaheadError`.
-
-The schedule uses the timestamps available in the data handler. With
-fewer future events, TWAP divides the quantity among the remaining ones.
-With none, it returns an empty plan. Execution can still reject a planned
-slice when the event arrives.
-
-## Inspect the schedule
-
-The bundled ALFA sample lets you check the split without filling an order.
-Run this from the repository root.
-
-```python
-from pathlib import Path
-
-from microalpha.data import CsvDataHandler
-from microalpha.events import OrderEvent
-from microalpha.execution import TWAP
-
-data = CsvDataHandler(Path("data/sample/prices"), "ALFA", mode="exact")
-event = next(data.stream())
-order = OrderEvent(event.timestamp, event.symbol, qty=5, side="BUY")
-plans = TWAP(data, slices=2).plan(order, event.timestamp)
-assert [plan.qty for plan in plans] == [3, 2]
-assert event.timestamp < plans[0].timestamp < plans[1].timestamp
-assert all(plan.prepared_fill is None for plan in plans)
+```text
+First return of a test = V(first) / C − 1
+Later return           = V(today) / V(previous observation in this test) − 1
+Linked level today     = previous linked level × (1 + today's return)
 ```
 
-The standard market-data planners defer price lookup until the due event.
-`VWAP.plan` also splits quantities evenly. Its direct `execute` method
-can use realized future volumes for an offline comparison. Keep that
-method out of trading decisions. The order-book simulator is a separate
-case. It can match against the current book and defer applying the fill.
+Using opening cash as the denominator captures any first-day costs.
+Dividing that mark by the preceding account's closing balance would
+count the change in funding as a gain or loss.
 
-## Rebalance from filled holdings
+The schedule admits complete, nonoverlapping test windows. Training
+windows may overlap. The training length measures the distance in
+calendar days between inclusive endpoints. The testing length counts
+calendar dates. Check actual observations before interpreting either
+setting as a number of sessions.
 
-A signal with `meta={"target_weight": 0.2}` and no explicit `qty` requests
-a position worth 20% of equity. With equity of 1,000 and a price of 20,
-the target is ten shares. Holding six calls for a buy of four before risk
-limits. Holding ten calls for no order.
+An account can finish with open positions. A continuous strategy would
+have to carry them or liquidate them and pay the costs. Linking the
+returns answers how the separately funded tests performed. It leaves
+the cost of that transition unresolved.
 
-The daily planner reserves net, gross and turnover capacity at decision
-prices before issuing a batch. When a portfolio sector limit is set,
-a name keeps its slot until the exit fills. This is conservative. Two offsetting orders can fit
-together and still fail if either fill by itself would exceed the limit.
-Prices can change after the decision.
+## Trace one decision
 
-The calculation uses filled positions. Outstanding slices can still change
-that position, so account for pending orders before repeating a target.
-The older `weight` field sizes an order directly. See the [API guide](api.md)
-for feature availability checks and the [examples](examples.md) for a run
-you can inspect.
+In the strict daily path, inspect the membership date, last price used
+to rank securities and decision time separately. A month-end label can
+describe a period even when the decision came earlier. A list can be
+old enough to use and still be too stale to represent the market.
+
+The engine updates the portfolio and applies scheduled fills for the
+current symbol and timestamp before the strategy sees the event.
+The daily planner sizes orders from filled holdings and reserves room
+for the batch at decision prices. A pending sale cannot release that
+capacity before it fills. Prices and fees can still move the marked
+portfolio beyond the limits used for sizing.
+
+A scheduled slice can only use the matching event. Other execution
+models can permit same-event fills. A schedule based on future event
+times presumes those times are known. A halt or delisting can break
+that assumption.
+
+## Interpret the output
+
+Each training window has its own candidate scores and resampled
+maxima. Pooling those maxima cannot test the performance of the
+linked returns. Keep the training evidence with its window.
+
+These conventions describe the revised simulator. They postdate the
+revision used to reproduce the market study. The earlier
+[market verifier](reproducibility.md) follows the factor arithmetic
+directly and never routes an order through this engine. Codex
+implemented and checked the simulator repairs.

@@ -1,0 +1,44 @@
+{
+  "run_name": "20261228_043749_ticket-101_reading-guide",
+  "ticket_id": "ticket-101",
+  "git_sha_before": "e0fc280d8b9664379bd9a9a459ef153640f66aa0",
+  "git_sha_after": null,
+  "branch": "feat/ticket-101-rolling-accounts",
+  "timestamp_local": "2026-12-27T23:37:49-05:00",
+  "started_at_utc": "2026-12-28T04:37:49Z",
+  "finished_at_utc": "2026-12-28T04:48:10Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Documentation candidate. Base revision from the integration record. No commit or deployment in this run."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "regression-test-and-existing-market-aggregates",
+    "wrds_data_root": "",
+    "license_notes": "No retrieval, source replay or redistribution of daily observations."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c461a36b19eece35611c5c18208b62fcc57211135d8083b4d9486dd0c810cf28"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [],
+    "reports": [
+      "README.md",
+      "docs/index.md",
+      "docs/market-case.md",
+      "docs/architecture.md",
+      "docs/reproducibility.md"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  }
+}
