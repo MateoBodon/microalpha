@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, Mapping, Optional
@@ -44,14 +46,52 @@ class SymbolMeta:
         )
 
 
-def load_symbol_meta(path: str | Path) -> Dict[str, SymbolMeta]:
+def _fixed_costs(path: Path, names: Iterable[str]) -> Dict[str, SymbolMeta]:
+    """One ex-ante row per name. Never select the last row of a time series."""
+    columns = {"symbol", "adv", "spread_bps", "borrow_fee_annual_bps"}
+    expected = set(names)
+    metadata: Dict[str, SymbolMeta] = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields) or set(fields) not in (
+            columns,
+            columns | {"volatility_bps"},
+        ):
+            raise ValueError(
+                "Fixed metadata needs symbol, adv, spread_bps, borrow_fee_annual_bps and optional volatility_bps only."
+            )
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError("Malformed cost row.")
+            symbol = row.pop("symbol").strip().upper()
+            if symbol not in expected or symbol in metadata:
+                raise ValueError("Use exactly one fixed cost row per daily symbol.")
+            values = {k: float(v) for k, v in row.items()}
+            if any(
+                not math.isfinite(v)
+                or v < 0
+                or (v == 0 and k != "borrow_fee_annual_bps")
+                for k, v in values.items()
+            ):
+                raise ValueError("Invalid fixed cost inputs.")
+            metadata[symbol] = SymbolMeta(**values)
+    if set(metadata) != expected:
+        raise ValueError("Missing fixed costs for daily symbols.")
+    return metadata
+
+
+def load_symbol_meta(
+    path: str | Path, *, required_symbols: Iterable[str] | None = None
+) -> Dict[str, SymbolMeta]:
     """Load symbol metadata from a CSV file.
 
     Expected columns::
 
         symbol, adv, borrow_fee_annual_bps, spread_bps [, volatility_bps]
 
-    Additional columns are ignored. Missing columns default to ``None``.
+    With required_symbols, use exactly one fixed, complete row per name.
+    Legacy callers ignore extra columns and allow missing inputs.
     Symbols are upper-cased to ensure consistency with the rest of the engine.
     """
 
@@ -59,6 +99,8 @@ def load_symbol_meta(path: str | Path) -> Dict[str, SymbolMeta]:
     if not csv_path.exists():
         raise FileNotFoundError(f"Symbol metadata CSV not found: {csv_path}")
 
+    if required_symbols is not None:
+        return _fixed_costs(csv_path, required_symbols)
     frame = pd.read_csv(csv_path)
     if "symbol" not in frame.columns:
         raise ValueError("Symbol metadata CSV must include a 'symbol' column.")
@@ -96,7 +138,7 @@ def merge_symbol_meta(
     return merged
 
 
-def _coerce_float_or_none(value: object) -> Optional[float]:
+def _coerce_float_or_none(value: str | float | None) -> Optional[float]:
     if value is None:
         return None
     try:

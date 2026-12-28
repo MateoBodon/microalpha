@@ -18,37 +18,135 @@ def risk_parity(
     ridge: float = 1e-8,
     initial: Sequence[float] | None = None,
 ) -> pd.Series:
-    """Compute long-only risk parity weights for a covariance matrix."""
+    """Long-only equal risk contributions for cov + ridge * I.
 
-    cov_df = _as_dataframe(cov)
-    n = cov_df.shape[0]
+    The ridge is in covariance units. The tolerance bounds the largest
+    relative departure from the mean contribution for the returned weights.
+    The regularized covariance must be numerically positive definite.
+    Result attrs report that error and the number of Newton steps.
+    Invalid data raise ValueError. An uncertified solve raises RuntimeError.
+    """
+
+    if not np.isfinite(tol) or tol <= 0 or not np.isfinite(ridge) or ridge < 0:
+        raise ValueError("Require finite positive tolerance and nonnegative ridge.")
+    if (
+        not isinstance(max_iter, (int, np.integer))
+        or isinstance(max_iter, bool)
+        or max_iter <= 0
+    ):
+        raise ValueError("max_iter must be a positive integer.")
+    if np.iscomplexobj(cov) or np.iscomplexobj(initial):
+        raise ValueError("Covariance and starting weights must be real.")
+    frame = _as_dataframe(cov)
+    if not frame.index.is_unique or not frame.index.equals(frame.columns):
+        raise ValueError("Covariance needs matching, unique row and column labels.")
+    n = len(frame)
     if n == 0:
         return pd.Series(dtype=float)
 
-    cov_mat = cov_df.to_numpy(copy=True).astype(float)
-    if ridge > 0:
-        cov_mat += np.eye(n) * ridge
+    matrix = frame.to_numpy(dtype=float, copy=True)
+    if not np.isfinite(matrix).all() or not np.allclose(
+        matrix, matrix.T, rtol=8 * np.finfo(float).eps, atol=0.0
+    ):
+        raise ValueError("Covariance must be finite and symmetric.")
+    variance = np.diag(matrix).copy()
+    if (variance < 0).any() or matrix[variance == 0].any():
+        raise ValueError("Invalid variance or nonzero covariance at zero variance.")
 
-    if initial is None:
-        weights = np.full(n, 1.0 / n)
-    else:
-        weights = np.asarray(initial, dtype=float)
-        if weights.shape[0] != n:
-            raise ValueError("Initial weights length mismatch with covariance.")
-        weights = np.clip(weights, 1e-12, None)
+    # Validate before adding ridge, in units of standard deviations.
+    raw_scale = np.sqrt(np.where(variance > 0, variance, 1.0))
+    with np.errstate(over="ignore"):
+        raw = matrix / raw_scale[:, None] / raw_scale
+    eps = 32 * n * np.finfo(float).eps
+    if np.max(np.abs(raw)) > 1 + eps:
+        raise ValueError("Covariance must be positive semidefinite.")
+    smallest = np.linalg.eigvalsh(0.5 * (raw + raw.T))[0]
+    if smallest < -eps:
+        raise ValueError("Covariance must be positive semidefinite.")
+    with np.errstate(over="ignore"):
+        variance += ridge
+    if not np.isfinite(variance).all() or (variance <= 0).any():
+        raise ValueError("Regularized variances must be positive and finite.")
+    np.fill_diagonal(matrix, variance)
+    scale = np.sqrt(variance)
+    corr = matrix / scale[:, None] / scale
+    corr = 0.5 * (corr + corr.T)
+    np.fill_diagonal(corr, 1.0)
+    if smallest <= eps and (not ridge or np.linalg.eigvalsh(corr)[0] <= eps):
+        raise ValueError("Numerically singular covariance requires a larger ridge.")
+
+    x = np.ones(n)
+    if initial is not None:
+        start: np.ndarray = np.asarray(initial, dtype=float)
+        if (
+            start.shape != (n,)
+            or not np.isfinite(start).all()
+            or (start < 0).any()
+            or not start.any()
+        ):
+            raise ValueError(
+                "Initial weights must be finite, nonnegative, nonzero and match size."
+            )
+        x = (start / start.max()) * (scale / scale.max())
+        x = np.maximum(x, np.finfo(float).eps)
+
+    x *= np.sqrt(n / float(x @ (corr @ x)))
+
+    # Minimize x' C x / 2 - sum(log x) for x > 0 in volatility units.
+    # In relative coordinates the Hessian is I + diag(x) C diag(x).
+    # It dominates I, so the Newton decrement bounds every relative step.
+    error = np.inf
+    absolute_corr = np.abs(corr)
+    for step in range(max_iter + 1):
+        weights = x / scale
         weights /= weights.sum()
-
-    for _ in range(max(1, max_iter)):
-        marginal = cov_mat @ weights
-        risk_contrib = weights * marginal
-        avg = risk_contrib.mean()
-        if np.max(np.abs(risk_contrib - avg)) < tol:
+        # Verify the returned allocation in volatility units. Renormalizing
+        # prevents false success when products in covariance units underflow.
+        y = weights * scale
+        y /= y.max()
+        risk = y * (corr @ y)
+        mean = float(risk.mean())
+        if mean > 0:
+            error = float(np.max(np.abs(risk / mean - 1.0)))
+            if (risk > 0).all() and (weights > 0).all():
+                # Cancellation can erase the small net risk of a near hedge.
+                noise = (
+                    (n + 4)
+                    * np.finfo(float).eps
+                    * float(np.max(y * (absolute_corr @ y)))
+                    / mean
+                )
+                if error <= noise and noise >= tol:
+                    raise RuntimeError(
+                        "Risk parity tolerance unresolved at this precision."
+                    )
+                if error + noise <= tol:
+                    result = pd.Series(weights, index=frame.index, name="weight")
+                    result.attrs.update(iterations=step, max_relative_risk_error=error)
+                    return result
+        if step == max_iter:
             break
-        adjustment = avg / np.clip(risk_contrib, 1e-12, None)
-        weights = np.clip(weights * adjustment, 1e-12, None)
-        weights /= weights.sum()
 
-    return pd.Series(weights, index=cov_df.index, name="weight")
+        gradient = x * (corr @ x) - 1.0
+        hessian = x[:, None] * corr * x
+        hessian.flat[:: n + 1] += 1.0
+        try:
+            direction = np.linalg.solve(hessian, gradient)
+        except np.linalg.LinAlgError as exc:
+            raise RuntimeError("Risk parity Newton solve failed.") from exc
+        decrement = np.sqrt(max(float(gradient @ direction), 0.0))
+        updated = x * (1.0 - direction / (1.0 + decrement))
+        if (
+            not np.isfinite(updated).all()
+            or (updated <= 0).any()
+            or np.array_equal(updated, x)
+        ):
+            break
+        x = updated
+
+    raise RuntimeError(
+        f"Risk parity failed after {step} steps (relative risk error {error:.3g})."
+    )
 
 
 def lw_min_var(
@@ -69,10 +167,10 @@ def lw_min_var(
     cov_df = pd.DataFrame(
         cov_shrink, index=returns_df.columns, columns=returns_df.columns
     )
-    weights = _min_var_weights(
+    allocation = _min_var_weights(
         cov_df.to_numpy(), allow_short=allow_short, epsilon=epsilon
     )
-    weights_series = pd.Series(weights, index=cov_df.index, name="weight")
+    weights_series = pd.Series(allocation, index=cov_df.index, name="weight")
 
     if return_cov:
         return weights_series, cov_df
@@ -88,6 +186,7 @@ def budgeted_allocator(
     risk_model: str = "risk_parity",
     returns: pd.DataFrame | None = None,
     allow_short: bool = False,
+    fallback_to_equal: bool = True,
 ) -> pd.Series:
     """Allocate capital across long/short sleeves using risk parity within each bucket."""
 
@@ -123,6 +222,7 @@ def budgeted_allocator(
             risk_model=risk_model,
             returns=None if returns is None else returns[long_signals.index],
             allow_short=allow_short,
+            fallback_to_equal=fallback_to_equal,
         )
         weights.loc[rp_long.index] = rp_long * long_budget
 
@@ -134,6 +234,7 @@ def budgeted_allocator(
             risk_model=risk_model,
             returns=None if returns is None else returns[short_signals.index],
             allow_short=allow_short,
+            fallback_to_equal=fallback_to_equal,
         )
         weights.loc[rp_short.index] = -rp_short * short_budget
 
@@ -229,6 +330,7 @@ def _bucket_weights(
     risk_model: str,
     returns: pd.DataFrame | None,
     allow_short: bool,
+    fallback_to_equal: bool,
 ) -> pd.Series:
     method = risk_model.lower()
     if method in {"risk_parity", "rp", "budgeted_rp"}:
@@ -239,8 +341,12 @@ def _bucket_weights(
         try:
             weights = lw_min_var(returns, allow_short=allow_short)
         except ValueError:
+            if not fallback_to_equal:
+                raise
             n = cov.shape[0]
             return pd.Series(np.full(n, 1.0 / n), index=cov.index)
+        if not isinstance(weights, pd.Series):
+            raise TypeError("Expected a weight vector.")
         return weights.reindex(cov.index).fillna(0.0)
     if method in {"equal", "ew"}:
         n = cov.shape[0]

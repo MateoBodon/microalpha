@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import os
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -11,16 +12,135 @@ import pandas as pd
 from .risk_stats import sharpe_stats
 
 
+def _checked_curve(
+    records: Sequence[Mapping[str, float | int]], name: str
+) -> pd.DataFrame:
+    frame = pd.DataFrame(records)
+    if frame.empty or not {"timestamp", "equity"}.issubset(frame):
+        raise ValueError(f"{name} requires timestamped equity marks")
+    times = frame["timestamp"]
+    if (
+        times.dtype.kind not in "iuf"
+        or not np.isfinite(times).all()
+        or (times.dtype.kind == "f" and (times.abs() >= 2**53).any())
+        or (times == pd.NaT.value).any()
+        or not times.is_monotonic_increasing
+        or not times.is_unique
+    ):
+        raise ValueError(f"{name} timestamps must be exact and strictly increasing")
+    levels = frame["equity"]
+    if (
+        levels.dtype.kind not in "iuf"
+        or not np.isfinite(levels).all()
+        or (levels <= 0).any()
+    ):
+        raise ValueError(f"{name} equity must be finite and positive")
+    frame["equity"] = levels.astype(float)
+    return frame
+
+
+def _return_limit(count: int) -> float:
+    """Leave headroom for sums of squares of centered active returns."""
+    return math.sqrt(np.finfo(float).max / (16 * max(1, count)))
+
+
+def _changes(closes: np.ndarray, starts: np.ndarray) -> np.ndarray:
+    with np.errstate(over="ignore"):
+        changes = (closes - starts) / starts
+    # A rounded -100% erases positive wealth.
+    if (changes <= -1).any() or (changes > _return_limit(len(changes))).any():
+        raise ValueError("equity changes exceed the supported return range")
+    return changes
+
+
+def _annual_growth(opening: float, closing: float, count: int, periods: int) -> float:
+    # Preserve small moves and avoid overflowing the gross endpoint ratio.
+    if abs(closing - opening) < opening / 2:
+        growth = math.log1p((closing - opening) / opening)
+    else:
+        growth = math.log(closing) - math.log(opening)
+    try:
+        return math.expm1(growth * (periods / count))
+    except OverflowError as exc:
+        raise ValueError("annual growth exceeds the supported range") from exc
+
+
+def _flat(values: np.ndarray) -> bool:
+    # Two rounded prices per return and up to two returns per active return.
+    # Do not invert dispersion within eight ulps of the gross return scale.
+    low, high = float(values.min()), float(values.max())
+    return high - low <= 8 * math.ulp(max(1.0, abs(low), abs(high)))
+
+
+def _relative_metrics(
+    curve: pd.DataFrame,
+    benchmark: Sequence[Mapping[str, float | int]],
+    periods: int,
+) -> tuple[float, float, float]:
+    other = _checked_curve(benchmark, "benchmark")
+    offset = len(other) - len(curve)
+    times = pd.Index(other["timestamp"].iloc[offset:])
+    if offset not in (0, 1) or not times.equals(pd.Index(curve["timestamp"])):
+        raise ValueError(
+            "benchmark timestamps must match closes with optional prior mark"
+        )
+
+    # Without its own prior mark the benchmark has one fewer observed interval.
+    levels = other["equity"].to_numpy()
+    reference = _changes(levels[1:], levels[:-1])
+    returns = curve["returns"].to_numpy()[1 - offset :]
+    alpha = beta = information = 0.0
+    if len(reference) >= 2:
+        if not _flat(reference):
+            beta = float(np.cov(returns, reference, ddof=0)[0, 1] / reference.var())
+            alpha = float((returns.mean() - beta * reference.mean()) * periods)
+        active = returns - reference
+        if not _flat(active):
+            information = float(math.sqrt(periods) * active.mean() / active.std())
+    return alpha, beta, information
+
+
 def compute_metrics(
     equity_records: Sequence[Mapping[str, float | int]],
     turnover: float,
     periods: int = 252,
-    trades: Optional[List[Mapping[str, Any]]] = None,
+    trades: Optional[Sequence[Mapping[str, Any]]] = None,
     benchmark_equity: Optional[Sequence[Mapping[str, float | int]]] = None,
     rf: float = 0.0,
     hac_lags: int | None = None,
+    *,
+    initial_equity: float | None = None,
 ) -> Dict[str, Any]:
-    if not equity_records:
+    """Summarize equity marks, retaining legacy behavior without an opening.
+
+    Supply initial_equity for one return per ordered post-cost close. The opening
+    precedes the first mark and seeds peak equity. Each mark counts as one period.
+    A benchmark must match every close. Supply its own immediately preceding mark
+    to include the first interval in relative metrics. Undefined ratios use zero.
+    With an opening, traded_days counts marked timestamps with supplied fills.
+    """
+    if initial_equity is not None:
+        if (
+            isinstance(initial_equity, (bool, np.bool_))
+            or not isinstance(initial_equity, (int, float, np.integer, np.floating))
+            or not 0 < initial_equity < math.inf
+        ):
+            raise ValueError("initial_equity must be finite and positive")
+        if (
+            isinstance(periods, bool)
+            or not isinstance(periods, (int, np.integer))
+            or periods <= 0
+        ):
+            raise ValueError("periods must be a positive integer")
+        if not math.isfinite(rf) or abs(rf / periods) > _return_limit(
+            len(equity_records)
+        ):
+            raise ValueError("rf exceeds the supported range")
+        initial_equity = float(initial_equity)
+        df = _checked_curve(equity_records, "portfolio")
+        levels = df["equity"].to_numpy()
+        df["returns"] = _changes(levels, np.r_[initial_equity, levels[:-1]])
+    elif not equity_records:
         df = pd.DataFrame(columns=["timestamp", "equity", "exposure", "returns"])
         return {
             "equity_df": df,
@@ -33,9 +153,10 @@ def compute_metrics(
             "final_equity": 0.0,
         }
 
-    df = pd.DataFrame(equity_records).drop_duplicates("timestamp")
-    df = df.sort_values("timestamp")
-    df["returns"] = df["equity"].pct_change().fillna(0.0)
+    else:
+        df = pd.DataFrame(equity_records).drop_duplicates("timestamp")
+        df = df.sort_values("timestamp")
+        df["returns"] = df["equity"].pct_change().fillna(0.0)
 
     returns = df["returns"]
     mean_return = returns.mean()
@@ -47,11 +168,10 @@ def compute_metrics(
             try:
                 candidate = int(hac_env)
             except ValueError:
-                candidate = None
+                pass
             else:
-                if candidate < 0:
-                    candidate = None
-            resolved_hac = candidate
+                if candidate >= 0:
+                    resolved_hac = candidate
 
     sharpe_summary = sharpe_stats(
         returns=returns,
@@ -74,10 +194,12 @@ def compute_metrics(
 
     equity_series = df["equity"]
     running_max = equity_series.cummax()
+    if initial_equity is not None:
+        running_max = running_max.clip(lower=initial_equity)
     drawdown = running_max - equity_series
     max_drawdown = ((drawdown / running_max).fillna(0.0)).max()
 
-    traded_days = int(returns.ne(0).sum())
+    traded_days = int(returns.ne(0).sum()) if initial_equity is None else 0
     avg_exposure = float(df["exposure"].mean()) if "exposure" in df else 0.0
     avg_gross_exposure = (
         float(df["gross_exposure"].mean()) if "gross_exposure" in df else None
@@ -89,7 +211,16 @@ def compute_metrics(
 
     # Annualized volatility and CAGR
     ann_vol = float(returns.std(ddof=0) * (periods**0.5)) if len(returns) > 1 else 0.0
-    if len(equity_series) > 1:
+    if initial_equity is not None:
+        cagr = _annual_growth(
+            initial_equity, float(equity_series.iloc[-1]), len(df), periods
+        )
+        if _flat(returns.to_numpy()):
+            sharpe = sharpe_se = sharpe_tstat = 0.0
+            sharpe_ci_low = sharpe_ci_high = 0.0
+            if returns.min() == returns.max():
+                ann_vol = 0.0
+    elif len(equity_series) > 1:
         total_return = float(equity_series.iloc[-1] / equity_series.iloc[0] - 1.0)
         years = max(float(len(df)) / periods, 1e-9)
         base = 1.0 + total_return
@@ -100,8 +231,16 @@ def compute_metrics(
     else:
         cagr = 0.0
 
+    calmar = float(cagr / float(max_drawdown)) if max_drawdown > 0 else 0.0
+    if initial_equity is not None and not math.isfinite(calmar):
+        raise ValueError("Calmar ratio exceeds the supported range")
+
     # Max drawdown duration in periods
-    dd_boolean = (equity_series / running_max) < 1.0
+    dd_boolean = (
+        equity_series < running_max
+        if initial_equity is not None
+        else (equity_series / running_max) < 1.0
+    )
     max_dd_duration = int(
         dd_boolean.astype(int)
         .groupby((dd_boolean != dd_boolean.shift()).cumsum())
@@ -119,6 +258,13 @@ def compute_metrics(
         import pandas as _pd
 
         tdf = _pd.DataFrame(trades)
+        if initial_equity is not None:
+            if (
+                "timestamp" not in tdf
+                or not tdf["timestamp"].isin(df["timestamp"]).all()
+            ):
+                raise ValueError("trade timestamps must match equity marks")
+            traded_days = int(tdf["timestamp"].nunique())
         num_trades = int(len(tdf))
         if num_trades:
             avg_trade_notional = float((tdf["qty"].abs() * tdf["price"].abs()).mean())
@@ -132,7 +278,11 @@ def compute_metrics(
 
     # Benchmark-relative metrics if provided
     alpha = beta = information_ratio = 0.0
-    if benchmark_equity:
+    if initial_equity is not None and benchmark_equity is not None:
+        alpha, beta, information_ratio = _relative_metrics(
+            df, benchmark_equity, periods
+        )
+    elif benchmark_equity:
         bdf = (
             pd.DataFrame(benchmark_equity)
             .drop_duplicates("timestamp")
@@ -161,7 +311,7 @@ def compute_metrics(
         "max_drawdown": float(max_drawdown),
         "max_drawdown_duration": max_dd_duration,
         "cagr": cagr,
-        "calmar_ratio": float(cagr / max_drawdown) if max_drawdown > 0 else 0.0,
+        "calmar_ratio": calmar,
         "alpha": float(alpha),
         "beta": float(beta),
         "information_ratio": float(information_ratio),
