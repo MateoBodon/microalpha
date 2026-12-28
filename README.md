@@ -1,43 +1,50 @@
 # Microalpha
 
-**What did a smaller drawdown cost?** From January 2017 through September
-2025, a portfolio that adjusted its market exposure daily lost **15.31%**
-in its worst decline. The US market lost **34.22%** in its own worst
-decline. The portfolio gave up 3.37 percentage points of annualized
-return over the full period.
+**What did a smaller drawdown cost?** From January 2017 through September 2025,
+a daily volatility target trailed the U.S. stock market by **3.37 percentage
+points a year** in this backtest. Against a fixed mix of stocks and cash,
+the same rule earned **1.10 points more** per year and cut the worst
+drawdown by **7.07 points**.
 
-[Read the market study](docs/market-case.md) ·
-[Check the calculations](docs/reproducibility.md) ·
-[Browse the guide](https://mateobodon.github.io/microalpha/)
+[Market study](https://mateobodon.github.io/microalpha/market-case/) ·
+[Calculations](docs/reproducibility.md) ·
+[Full guide](https://mateobodon.github.io/microalpha/)
 
-A simpler way to take less risk was to keep 62.5% in the market and
-the rest in cash. Against this fixed allocation, the daily rule had a
-worst drawdown 7.07 percentage points smaller **and** an annualized
-return 1.10 points higher.
+Both lower-risk portfolios aimed for 10% annual volatility. The daily
+rule set its market exposure using the previous 21 sessions. The fixed
+mix kept about 62.5% in the market, a weight estimated over 2010–16.
+Only the daily rule paid modeled commissions, spreads and market impact.
 
-| 2,198 sessions | Target | Market | Fixed |
-| --- | ---: | ---: | ---: |
-| Worst drawdown | −15.31% | −34.22% | −22.38% |
-| Annual compound return | 11.77% | 15.14% | 10.67% |
-| Annualized volatility | 11.37% | 19.25% | 12.03% |
-| Sharpe over cash | 0.8275 | 0.7058 | 0.7058 |
+## How the portfolios compared
 
-The rule used the previous 21 sessions to target 10% annual volatility.
-It paid modeled commission, spread and market impact. Both benchmarks
-paid no trading costs in the simulation. The fixed weight came from 2010–16.
-The study identifies the Kenneth R. French Data Library as the source
-of the daily US factor returns. The timing and costs are assumptions.
-This is a retrospective simulation.
+The backtest covered 2,198 sessions. Each drawdown starts at that
+portfolio’s own peak. Return and volatility are annualized.
 
-## Why the last two Sharpe ratios agree
+**Worst drawdown**<br>
+Daily −15.31%, Market −34.22%, Fixed −22.38%
+
+**Compound return**<br>
+Daily 11.77%, Market 15.14%, Fixed 10.67%
+
+**Volatility**<br>
+Daily 11.37%, Market 19.25%, Fixed 12.03%
+
+**Sharpe over cash**<br>
+Daily 0.8275, Market 0.7058, Fixed 0.7058
+
+The study uses daily U.S. factor returns attributed to the Kenneth R.
+French Data Library. Trading costs and the timing of each change in
+exposure are assumptions of the simulation.
+
+## Why the benchmarks tie on Sharpe
 
 Subtract cash each day and the fixed portfolio earns a constant fraction
 of the market's excess return. That fraction cancels when the mean is
 divided by the standard deviation. The July 2026 release used **total**
-returns in its `sharpe` field. Its ratios of 1.04, 0.83 and 0.90 answer a
-different question.
+returns in its `sharpe` field. That gave 1.04 for the daily rule, 0.83 for
+the market and 0.90 for the fixed mix.
 
-The target led both benchmarks by 0.122 in Sharpe over cash. The paired
+The daily rule led both benchmarks by 0.122 in Sharpe over cash. The paired
 95% interval ran from −0.240 to +0.478 at a mean block length of 15
 sessions. The interval includes zero. A [separate test](docs/reproducibility.md#two-different-questions)
 of mean return against the fixed portfolio across four lookbacks gave
@@ -45,18 +52,20 @@ of mean return against the fixed portfolio across four lookbacks gave
 
 ![The estimated Sharpe difference is positive. All three paired intervals include zero.](docs/assets/replay_intervals.svg)
 
-## Check one result without downloading data
+## How much did each portfolio need to recover?
 
-How far did each portfolio have to climb to regain its previous peak?
-Divide the loss by the fraction of wealth left at the trough.
+A loss of 34.22% leaves 65.78% of the previous peak. The gain needed
+to recover is 34.22 divided by 65.78. The three rounded drawdowns imply
+gains of **18.08%** for the daily rule, **52.02%** for the market and
+**28.83%** for the fixed mix.
 
 ```bash
-python3 -c 'for loss in (15.31, 34.22, 22.38): print(f"{loss / (100 - loss):.2%}")'
+python3 - <<'PY'
+for d in 15.31, 34.22, 22.38:
+    gain = d / (100 - d)
+    print(f"{gain:.2%}")
+PY
 ```
-
-The required gains were about **18.08%, 52.02% and 28.83%**, in table
-order. These follow from the rounded drawdowns. Each path can reach its
-trough on a different date.
 
 ## Install the verifier
 

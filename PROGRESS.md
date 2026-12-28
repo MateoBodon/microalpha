@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+[Market comparison](docs/agent_runs/20261228_111206_ticket-102_market-comparison/RESULTS.md)
+keeps all three portfolios in view on phones and identifies which one
+paid modeled costs. The study inputs and calculations are unchanged.
+
 [Guide review](docs/agent_runs/20261228_043749_ticket-101_reading-guide/RESULTS.md)
 separated market evidence from software tests and narrowed the
 documentation build to the reader pages and two presentation files.
