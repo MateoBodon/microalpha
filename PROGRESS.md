@@ -1,5 +1,14 @@
 # Progress Log
 
+## 2026-12-28
+
+[Replay and guide checks](docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
+reproduced the selection test in order and identified a separate problem in
+the rolling simulation. A second review added source checks for the
+sign of a score near zero and the winning column before rounding.
+The rolling example appears to gain 22.29% on one restart.
+Keep its results on hold. The market case uses a separate calculation.
+
 ## 2025-12-20
 
 Rebuilt `project_state/` with AST-derived indices, refreshed documentation pages, and added generation scripts + run log. Zip bundle created at `docs/gpt_bundles/project_state_2025-12-20T21-31-14Z_b128e4af.zip`.
@@ -92,3 +101,10 @@ Ticket-18: Installed agentic system scaffold, restored repo-specific docs, and g
 
 ### Done
 - Ticket-99: rebuilt the public README around reproducible research workflow, evidence status, honest limitations, and a public-safe aggregate validation frontier. Added a provenance-bound evidence note and SVG/CSV source pair without exposing raw or licensed data. Run log: `docs/agent_runs/20260714_220933_ticket-99_portfolio-presentation/`.
+
+## 2026-12-26
+
+Ticket 100 adds an independent market ledger replay, cash-relative comparisons
+and 16 offline negative controls. See docs/market-case.md for evidence and limits.
+
+The first challenge exposed false passes for altered summaries and zero-threshold p-values. The revised verifier checks the clock, cost scenario, five paths and calendar folds. It reports skipped checks explicitly.

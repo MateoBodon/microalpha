@@ -1,50 +1,71 @@
-# Leakage Safety
+# What could the strategy know at the time?
 
-Microalpha enforces a strict "no-peek" discipline at every layer of the simulation stack.
+Three clocks matter. The data provider dates an observation. The strategy
+sees it and decides what to trade. The broker fills an order. Sorting the
+rows by observation date only answers the first question.
 
-## Engine invariants
+## A revision that arrives too late
 
-- **Monotonic clocks** – the `Engine` raises `LookaheadError` if market events arrive out of order. See [`tests/test_time_ordering.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_time_ordering.py).
-- **t+1 execution** – strategies submit intents at time *t*. Built-in executors
-  plan timestamps and quantities without reading future prices; the fill is
-  materialized only when the matching market event arrives. A clock-guarded
-  regression test fails on any early future-price read and proves cash and
-  positions remain unchanged before t+1. See
-  [`tests/test_tplus1_execution.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_tplus1_execution.py).
-- **Fill ordering** – brokers acknowledge fills only after the active market event has been processed.
+Suppose a company reports earnings on Monday and corrects them on Thursday.
+A backtest run on Friday can easily put the correction in Monday’s row.
+Even a perfect next-day execution rule would then trade on information
+that was unavailable on Tuesday.
 
-## Portfolio guards
+[Audit Lab](audit-lab.md) creates a version of this error. The
+[API example](api.md#reject-a-late-observation) rejects an observation
+whose availability time exceeds the decision time. A false availability
+timestamp supplied by the data provider will still pass.
 
-- **Signal timestamps** – the portfolio refuses to act on stale signals ([`tests/test_time_ordering.py::test_strategy_cannot_backdate_signals`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_time_ordering.py)).
-- **Fill timestamps** – fills older than the portfolio clock raise `LookaheadError`, ensuring fills cannot materialise from the future.
+## Where an order can fill
 
-## Limit order book sequencing
+The [event engine](architecture.md#follow-one-order) rejects out-of-order
+market events and requires the strategy to use the current event timestamp.
+For the ordinary next-tick path, a planned slice has a quantity and due
+time. The broker reads the fill price only when the matching event arrives.
+Another symbol's tick cannot release it. While it waits, the pending order
+cannot change cash or positions.
 
-The `LimitOrderBook` keeps per-level FIFO queues to ensure first-in-first-out fill priority. [`tests/test_lob_fifo.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_lob_fifo.py) and [`tests/test_lob_cancel_latency.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_lob_cancel_latency.py) cover partial fills, cancel acknowledgements, and latency offsets, guaranteeing orders are matched in arrival order without leaking future liquidity.
+The [clock tests](https://github.com/MateoBodon/microalpha/blob/225fa689abb08fd8df77d008eb5c37942d20249a/tests/test_tplus1_execution.py)
+cover guarded price reads, asynchronous symbols and a missing next tick.
+They do not prove that every executor or input is causal. For example, the
+built-in schedule can use future event times to divide an order among the
+remaining ticks. That presumes the schedule is known in advance. A halt or
+delisting can violate that assumption. A custom executor needs its own tests.
 
-### LOB t+1 semantics
+The limit-order-book path normally defers posting a prepared fill to the
+next market timestamp. The configuration `lob_tplus1: false` permits
+same-bar posting. A queue test can verify price and arrival priority
+without establishing that a historical book could have provided the
+modeled liquidity.
 
-By default, LOB execution schedules its prepared fill for the next market
-timestamp while retaining measured latency fields. The engine holds that fill
-outside portfolio state until the event arrives. You can disable this behavior
-only through the explicitly unsafe same-bar configuration:
+## Why the rolling report is on hold
 
-```yaml
-exec:
-  type: lob
-  lob_tplus1: false
-```
+On 13 November 2020, one synthetic test finished near $817,738. The next
+test started with $1 million. Differencing the two balances recorded a
+gain of about 22.29%. The deposit came from the simulator.
 
-## Walk-forward orchestration
+[Print the boundary balances](examples.md#inspect-fold-boundaries) in the
+pinned checkout. Both windows include their shared date. Keeping only
+the first close for that date still leaves the next account's cash reset
+in the returns. A per-account balance check will miss the join.
 
-During walk-forward validation, the optimizer only uses in-sample data to select parameters. Each fold records train/test windows in the JSON fold summary, providing an audit trail that the optimizer never touches out-of-sample data ([`tests/test_walkforward.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_walkforward.py)).
+Two more checks matter before using the flagship strategy.
 
-## Statistical inference invariants
+- A month-end universe snapshot can enter an earlier decision that month.
+  Change a future snapshot and verify that every earlier decision stays
+  fixed.
+- A short training window can leave every candidate without enough history.
+  The bundled example produced four zero scores in each of eight windows.
+  A tie does not demonstrate successful model selection.
 
-- **Sharpe statistics** use the same deterministic return stream as performance metrics, with optional HAC adjustments (`METRICS_HAC_LAGS`) that never peek beyond the evaluated window. [`tests/test_risk_stats.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_risk_stats.py) asserts IID vs HAC behaviour on synthetic AR(1) data and validates block bootstrap coverage.
-- **Selection-corrected max statistics** compare every candidate with an
-  explicit benchmark, recenter candidate differentials under the null, and use
-  the same stationary/circular bootstrap indices for every model to preserve
-  cross-model dependence. The seed and block length are persisted.
+These findings also limit what the old single-run strategy example can
+establish. Preserve the old files for diagnosis. Neither example supports
+a claim about returns.
 
-Together, these invariants provide strong protection against accidentally leaking future information into historical tests.
+## The separate market ledger
+
+The [market case](market-case.md#the-clock-is-part-of-the-model) shifts
+exposure by one observation and checks the previous decision against each
+execution. Its years summarize a continuous path. They do not call the
+rolling simulator. The shift is a modeling assumption. A historical factor
+file cannot tell us when an original release was available to trade.

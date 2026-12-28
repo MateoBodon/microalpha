@@ -1,105 +1,153 @@
-# Reproducibility
+# Reproduce a result
 
-Microalpha emits a manifest for every run so you can replay results and audit
-configuration drift. Its two public showcase reports go further: they rebuild
-offline and bind their inputs, sources, schemas, and outputs with SHA-256.
+A file can be unchanged and still contain the wrong answer. Start with
+the [source checkout](index.md#try-the-checks). Choose how far back you
+can trace the result.
 
-## Byte-stable Market Risk Case
+| Evidence you have | What the verifier can check |
+| --- | --- |
+| Files and a generic receipt | The bytes in each named file match its hash |
+| A market ledger and its receipt | Dates, decisions, executions, costs, five return summaries, annual folds and bounds on the selection count |
+| The corresponding factor CSV | Calibration, the first position and its turnover, all daily windows and four candidate scores |
+| The CSV and a proposed seed | The 1,999 reported maxima in order, the count before rounding and both historical interval estimates |
 
-```bash
-python -m microalpha market-demo
-python -m microalpha verify docs/assets/market_case
-git diff --exit-code -- docs/assets/market_case
-```
-
-The report uses the tracked public Fama–French snapshot. Its data manifest pins
-publisher, canonical URL, logical path, source hash, rows, date range, units,
-availability rule, and survivorship boundary. The daily ledger makes the
-decision date, execution date, target and executed weights, each cost component,
-and net-return identity inspectable. `microalpha verify` checks chronology,
-schema, cost reconciliation, and every receipt hash.
-
-## Byte-stable Audit Lab evidence
-
-The flagship correctness fixture is stricter than a normal simulation run:
+## Start with one edit
 
 ```bash
-microalpha audit-demo
-git diff --exit-code -- docs/assets/audit_lab
+python -m microalpha replay-test --details > trials.json
+python scripts/build_replay_reader.py < trials.json
+git diff --exit-code -- docs/assets/replay.html
 ```
 
-Its canonical JSON, CSV, and SVG files contain no clock, host, absolute path, or
-Git worktree location. `receipt.json` hashes the generator source, generated
-input arrays, and every canonical artifact. The receipt file for schema
-`microalpha.audit-lab.v1` hashes to
-`6e36c2397696d7e9eecbd058cbfc1ba522c8ffba7e5798224de86b20457b6575`.
-CI reproduces the same bytes on every supported Python version (3.10–3.13), so
-dependency drift fails before merge rather than silently changing the evidence.
+Open [the resulting reader](assets/replay.html). The rows come from a
+synthetic fixture. Each trial starts with the clean ledger. One cell changes
+and the test writes a new matching receipt. The page displays what the
+two Python checks actually reported. It cannot validate a new ledger.
 
-General research runs retain timestamps and environment metadata because those
-facts are part of their operational provenance; they are replayable but not
-necessarily byte-identical across output directories.
-
-## Manifest fields
-
-Each backtest stores `artifacts/<run_id>/manifest.json` with:
-
-- `run_id` – UTC timestamp + short Git SHA used to scope outputs.
-- `microalpha_version` – package version recorded at runtime.
-- `git_sha` – repository commit used for the run.
-- `config_sha256` – hash of the raw YAML bytes for integrity checking.
-- `python` – interpreter version string.
-- `platform` – OS information.
-- `numpy_version` – NumPy version active during the run.
-- `pandas_version` – pandas version active during the run.
-- `seed` – RNG seed applied to the shared `numpy.random.Generator`.
-
-Sharpe metrics and walk-forward bootstraps inherit the same seed to keep statistical tests reproducible. Setting environment variables such as `METRICS_HAC_LAGS` or CLI overrides like `--reality-check-method circular` will be reflected in the stored manifest/config combination, allowing exact reruns.
-
-The manifest is defined in [`src/microalpha/manifest.py`](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/manifest.py) and written by [`src/microalpha/runner.py`](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/runner.py).
-
-Example snippet:
-
-```json
-{
-  "run_id": "2024-03-27T14-22-19Z-4f3c1d1",
-  "microalpha_version": "0.1.1",
-  "git_sha": "4f3c1d1",
-  "config_sha256": "2f4b32...",
-  "seed": 7,
-  "python": "3.11.6",
-  "platform": "Ubuntu 22.04",
-  "numpy_version": "1.26.4",
-  "pandas_version": "2.2.2"
-}
-```
-
-## Trade logs
-
-Executions append JSON Lines to `artifacts/<run_id>/trades.jsonl` via [`JsonlWriter`](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/logging.py). Each line captures `timestamp`, `order_id`, `symbol`, `side`, `qty`, `price`, `commission`, `slippage`, `inventory`, and `cash`, enabling downstream reconciliation and deterministic comparisons ([`tests/test_trades_jsonl.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_trades_jsonl.py)).
-
-`metrics.json` is also deterministic: returns are computed with `ddof=0`, Sharpe analytics report `sharpe_ratio_se`, `sharpe_ratio_ci_low/high`, and the optional HAC lag count (`sharpe_hac_lags`). Walk-forward manifests include `reality_check_pvalue` per fold so inference decisions can be replayed exactly.
-
-## CLI determinism
-
-`microalpha run` and `microalpha wfv` construct a single seeded `numpy.random.Generator` and pass it to the engine, broker, and portfolio to remove duplicate seeding. [`tests/test_determinism.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_determinism.py) verifies repeated runs produce identical manifests, metrics, and trade logs.
-
-To reproduce a run:
+## Check the market report
 
 ```bash
-microalpha run -c configs/meanrev.yaml
+python -m microalpha verify docs/assets/market_case --require-market
 ```
 
-Then inspect the artifacts folder recorded in the manifest to fetch equity curves, metrics, and trades.
+Look for `verification_scope` equal to `market_replay`.
+The verifier recognizes market receipts. A program that depends on a
+market check should also request it explicitly. A generic receipt can
+otherwise return `receipt_hashes_only`. A supplied CSV implies a market check.
 
-Rolling factor exposures can be regenerated from artifacts using:
+The [ledger](assets/market_case/daily.csv) has 2,198 sessions. Its first
+20 rows lack enough earlier returns to reconstruct the complete rolling
+window without the original input. The remaining 2,178 windows can be
+checked directly. The [manifest](assets/market_case/data_manifest.json)
+gives the expected source hash, schema, dates, units and publisher.
+
+## Rebuild the bootstrap
+
+The checkout in the quick start omits the factor snapshot. If you have
+access to the corresponding data, include `data/factors` with
+`git sparse-checkout add data/factors` or substitute the path to a trusted
+copy below. A different CSV spelling or line ending changes its digest.
 
 ```bash
-python reports/factor_exposure.py --equity artifacts/<run-id>/equity_curve.csv \
-    --factors data/factors/fama_french_daily.csv --window 63 \
-    --output artifacts/<run-id>/factor_exposures.png
+python -m microalpha verify docs/assets/market_case \
+  --input data/factors/ff5_mom_daily.csv --resample-seed 20260715
 ```
 
-## Data sourcing (WRDS/CRSP)
+The receipt does not record a seed. **20260715 is an explicit assumption**
+from the v1 generator’s default. The replay reconstructs the four paths
+from factor returns and shares one sequence of sampled dates across them.
+A block starts at a uniformly sampled row. Each next day continues around
+the calendar with probability 14/15, otherwise it starts a new block.
+The final transition consumes randomness too.
 
-For resume-grade, bias-aware experiments, use WRDS/CRSP daily data adjusted for corporate actions, and include delisted securities to avoid survivorship bias. We recommend a monthly universe selection (e.g., top 1000 by market cap) saved to CSVs (one file per symbol) under `data_sp500/` or `data_wrds/` with columns including at least `close` and a datetime index. Keep raw credentials and data out of the repo; only derived CSVs or aggregated artifacts should be saved.
+1. For the selection test, subtract the static benchmark and center each
+   candidate’s differential under the null. Each draw keeps the largest
+   studentized mean, floored at zero. The verifier checks all 1,999 stored
+   values to six decimal places **in order**. Swapping two unequal maxima
+   preserves the p-value but fails this check.
+2. Compare the unrounded maxima with the unrounded observed statistic.
+   The count is 932. With one added to numerator and denominator, the
+   p-value is 0.4665.
+3. Use the seed plus one for a separate set of 999 resamples. Compare
+   four endpoints from the historical intervals. The 95% interval for
+   the original ratio against zero is [0.360070, 1.735614]. The interval
+   for annualized compound return is [3.6292%, 20.3096%].
+
+The last two intervals describe one strategy. The paired excess-Sharpe
+comparison in the [market study](market-case.md) uses a separate set of
+resamples, a cash benchmark and matched dates.
+
+### When printed zero hides a positive number
+
+The generator counts ties before rounding. A positive score smaller than
+half a trillionth can display as zero. In a [synthetic test](https://github.com/MateoBodon/microalpha/blob/a6a0789eef0934224e96035e171ef1a9696f2361/tests/test_market_replay.py#L642), three returns
+of +0.1% followed by three of −0.1% repeat 42 times. They cancel in exact
+arithmetic. Floating-point summation in the four-column calculation left
+a tiny positive score on the review host. The recorded p-value was 0.4945.
+Treating the printed zero as exact would give 1.
+
+The ordinary source check recomputes exposures independently. Even without
+a seed it checks signed scores near zero using the v1 calculation order
+and identifies the winning column before rounding. A report can list
+four identical scores when one was larger at full precision. A source
+file can settle that question. The simulated count may still be uncertain.
+
+The seeded
+check also matches the v1 parser, rolling calculation, summation order and
+quantile convention. Look for `positive_threshold_printed_as_zero` in
+`resampling`. Near a tie, a change of numerical environment can change
+the count. The published statistic is about 0.4052 and the rounded
+ledger alone puts its exceedance count at exactly 932.
+
+A second synthetic case separates the two weights by about one
+ten-billionth. At very low dispersion, a rounding error in
+a daily difference can dominate the standardized score. For nonconstant
+gaps with sample standard deviation at or below `1e-8`, the verifier
+checks the daily gaps against the original operation order within one
+binary64 epsilon in absolute return units. It checks the stored score
+at its published precision. The output explicitly flags the missing
+independent ratio check. Read `skipped_checks` and `outside_scope` even
+when `status` is `pass`.
+
+## Rebuild the frozen artifacts
+
+These commands write new reports to scratch directories. Run the market
+command only with the original reference input available.
+
+```bash
+python -m microalpha market-demo --out scratch/market
+python -m microalpha verify scratch/market --require-market
+python -m microalpha audit-demo --out scratch/audit
+python -m microalpha verify scratch/audit
+```
+
+To compare the canonical files with the checked-in receipts, run
+
+```python
+import json
+from pathlib import Path
+
+for name, copy in [("market_case", "market"), ("audit_lab", "audit")]:
+    saved = Path("docs/assets") / name
+    new = Path("scratch") / copy
+    names = set(json.loads((saved / "receipt.json").read_bytes())["artifacts"])
+    for item in sorted(names | {"receipt.json"}):
+        if (saved / item).read_bytes() != (new / item).read_bytes():
+            raise ValueError(f"{name}/{item} differs")
+    print(name, len(names) + 1, "files match")
+```
+
+Expect ten market files and five Audit Lab files. The earlier engineering
+benchmark under `audit_lab` is outside the receipt. Its timing depends on
+hardware and load. See [benchmarks](benchmarks.md).
+
+## Event simulations
+
+The [run examples](examples.md) use separate configurations and output
+directories. Keep the exact config, code revision, input snapshot,
+cost model and random seed with each run. A repeatable run can still
+have a clock or accounting error. The [timing guide](leakage-safety.md)
+explains the known gaps in the historical rolling report.
+
+Never commit licensed source rows, local credentials or private exports.
+The [data policy](wrds.md) is separate from the code license.

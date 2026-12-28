@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>One wrong number · Microalpha</title>
+<style>
+:root {
+  --ink:#122f2f; --teal:#006b63; --clay:#a43c1c; --rule:#cbd4cd;
+  --paper:#faf9f4; --muted:#495f5b; --white:#fffffc; --mint:#e1eee9;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; padding:0 5vw; color:var(--ink); background:var(--paper); font:16px/1.52 system-ui,sans-serif}
+main {max-width:1050px; margin:auto}
+.top,.labels,.legend,.switch,.navigation,footer {display:flex; align-items:center; justify-content:space-between; gap:1rem}
+.top {margin-top:22px; border-top:3px solid var(--ink); padding:11px 0}
+.small, label, dt,.badge {font:600 .74rem/1.45 var(--mono); letter-spacing:.065em; text-transform:uppercase}
+a {color:var(--teal); text-underline-offset:3px}
+.top a {font-size:.91rem}
+h1,h2,h3,p,figure,dl,dd {margin:0}
+h1,h2 {font:normal clamp(2.6rem,5.2vw,4.55rem)/1.02 Georgia,serif; letter-spacing:-.045em; text-wrap:balance}
+h1 {margin:1.1rem 0 .85rem}
+h2 {font-size:clamp(1.7rem,3vw,2.45rem)}
+.lede {font:normal clamp(1.15rem,2vw,1.35rem)/1.47 Georgia,serif; max-width:780px; margin:0 0 1.5rem}
+.navigation {border-block:1px solid var(--rule); padding:1rem 0}
+select,button {appearance:none; -webkit-appearance:none; font:inherit; color:inherit; cursor:pointer; background:var(--white); border:1px solid #98aba3; min-height:44px; border-radius:6px}
+button {padding:0 1.05rem; font-size:.96rem; font-weight:550}
+button:hover,select:hover {background-color:var(--mint)}
+button[aria-pressed=true] {color:white; background:var(--ink); border-color:var(--ink)}
+:is(a,button,select,summary):focus-visible {outline:3px solid #955d12; outline-offset:4px}
+.choose {display:flex; flex:1; align-items:center; gap:.9rem; min-width:0}
+.pick {position:relative; flex:1; max-width:470px; min-width:0}
+.pick:after {content:""; position:absolute; right:17px; top:39%; border:solid var(--ink); border-width:0 2px 2px 0; transform:rotate(45deg); padding:3px; pointer-events:none}
+select {font-weight:550; width:100%; padding:.6rem 2.3rem .6rem .8rem; text-overflow:ellipsis}
+.switch {gap:.38rem}
+.jump {font-size:1.15rem; padding:0 .84rem}
+#trial {min-width:6ch; text-align:center; font:500 .83rem var(--mono); letter-spacing:.05em}
+.pane {display:grid; grid-template-columns:1.55fr 1fr; margin-top:1.6rem; gap:3.8%}
+.graph {min-width:0}
+.labels {align-items:flex-start; padding-bottom:.65rem}
+.labels .small {display:block; margin-bottom:.55rem; color:var(--muted)}
+.labels strong {font:500 clamp(1.7rem,3.2vw,2.75rem)/1.2 Georgia,serif; font-variant-numeric:tabular-nums; letter-spacing:-.025em}
+.base {color:var(--teal)}
+.edit {color:var(--clay)}
+#chart {display:block; width:100%; height:238px; overflow:visible; background:var(--white); border-block:1px solid var(--rule)}
+.legend {font-size:.83rem; color:var(--muted); padding:.65rem 0; flex-wrap:wrap; gap:.5rem}
+.key {display:inline-flex; align-items:center; gap:.4rem; font-weight:600}
+.key:before {content:""; display:block; width:.68rem; height:.68rem; border-radius:100%; background:currentColor}
+.key.edit:before {border-radius:0; transform:rotate(45deg); height:.6rem; width:.6rem}
+.legend .edit {margin-inline-end:auto}
+.legend .blank:before {transform:none; border-radius:50%; border:2px dashed currentColor; background:none}
+#why {margin-top:.6rem; font-size:1.04rem; line-height:1.6}
+.verdicts {min-width:0; border-left:1px solid var(--rule); padding-left:9%}
+.verdicts h2 {margin-bottom:.8rem}
+.item {padding:.83rem 0 1rem; border-bottom:1px solid var(--rule)}
+dt {display:flex; gap:.5rem; align-items:center; justify-content:space-between}
+dd {margin-top:.6rem}
+.badge {display:inline-block; border-radius:4px; color:var(--teal); background:var(--mint); padding:.25rem .5rem; letter-spacing:.02em}
+.fail {color:var(--clay); background:#fae5d8}
+code {font-family:var(--mono); overflow-wrap:anywhere; font-size:.88em}
+#disagreement {display:block; margin-top:.65rem; background:#efefe9; padding:.68rem; border-radius:3px}
+.explain {font-size:.89rem; color:var(--muted); margin-top:.75rem}
+details {margin-top:2rem; border-top:1px solid var(--ink); padding:1.1rem 0 .8rem; scroll-margin-top:1rem}
+summary {cursor:pointer; font-weight:600; font-size:1.1rem}
+details p {max-width:76ch; margin:1rem 0}
+table {border-collapse:collapse; width:100%; font-size:.9rem}
+th,td {text-align:left; padding:.68rem 1rem .68rem 0; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+td {font:.83rem/1.48 var(--mono)}
+th code {display:block; color:var(--muted); margin-top:.2rem; font-weight:400}
+#method {margin-top:1rem; padding:1.4rem 0; border-top:1px solid var(--rule); display:grid; grid-template-columns:1fr 1.5fr; gap:3.8%}
+#method p+p {margin-top:.8rem}
+footer {margin-bottom:1.3rem; padding-top:1rem; border-top:1px solid var(--rule); font-size:.85rem; color:var(--muted)}
+[hidden] {display:none!important}
+@media (max-width:820px) {
+ .pane,#method {grid-template-columns:1fr; gap:1.25rem}
+ .verdicts {padding:1rem 0 0; border-left:none; border-top:1px solid var(--rule)}
+ .navigation {flex-wrap:wrap; gap:.75rem}
+ .choose {flex-basis:100%}
+ .pick {max-width:none}
+ .labels strong {font-size:2.1rem}
+ #chart {height:203px}
+}
+@media (max-width:580px) {
+ body {padding:0 4.5vw}
+ .top {margin-top:13px; padding-top:.65rem}
+ .small,label,dt,.badge {font-size:.69rem}
+ .top a {font-size:.82rem}
+ h1 {font-size:2.45rem; margin-top:.6rem}
+ .lede {font-size:1.1rem; margin-bottom:1rem}
+ .choose label {position:absolute; left:-10000px}
+ button {font-size:.89rem; padding:0 .7rem}
+ .navigation {gap:.5rem .2rem; padding:.7rem 0}
+ .switch {gap:.28rem}
+ .pane {margin-top:1.15rem}
+ .labels {flex-wrap:wrap; gap:.5rem}
+ .labels strong {font-size:clamp(1.33rem,6.4vw,1.88rem)}
+ .labels .small {margin-bottom:.25rem}
+ .legend {font-size:.77rem; column-gap:.85rem}
+ .legend #unit {flex-basis:100%}
+ #chart {height:182px}
+ #why {font-size:.98rem; margin-top:0}
+ .verdicts {padding-top:1.15rem}
+ .verdicts h2 {margin-bottom:.3rem}
+ thead {position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden}
+ tr {display:grid; grid-template-columns:1fr 1fr; padding:.65rem 0; border-bottom:1px solid var(--rule)}
+ th,td {border:0; padding:.28rem 0}
+ tbody th,td:last-child {grid-column:1/-1}
+ td:nth-child(2):before {content:"Original "; color:var(--muted)}
+ td:nth-child(3):before {content:"Edit "; color:var(--muted)}
+ footer {flex-direction:column; align-items:flex-start; gap:.5rem}
+}
+@media(max-width:365px) {
+ .switch {flex-grow:1; justify-content:space-between}
+ .switch button {flex:1}
+ .switch #trial {min-width:9ch}
+}
+@media print {
+ body {font-size:10pt; padding:0; background:white}
+ .navigation,.top a,summary {display:none}
+ table {font-size:8.5pt}
+ tr,figure,.verdicts {break-inside:avoid}
+ #all {break-before:page}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="top"><span class="small">Microalpha / Synthetic ledger</span><a id="jump" href="#all">All 16 trials ↓</a></div>
+<h1>One wrong number</h1>
+<p class="lede">Thursday’s rule chose 77.21% exposure for Friday. Suppose the program writes 141% to the ledger and computes a fresh checksum from that file. How can we catch the mistake?</p>
+</header>
+<section id="reader" aria-label="Recorded verifier trials" hidden>
+<div class="navigation">
+<div class="choose">
+<label for="field">Change a field</label>
+<div class="pick"><select id="field">{{options}}</select></div>
+</div>
+<div class="switch" aria-label="Choose a trial">
+<button class="jump" id="back" aria-label="Previous trial">←</button>
+<span id="trial"></span>
+<button class="jump" id="next" aria-label="Next trial">→</button>
+</div>
+<div class="switch" role="group" aria-label="Select ledger state">
+<button id="clean" aria-pressed="false">Original</button>
+<button id="fault" aria-pressed="true">One edit</button>
+</div>
+</div>
+<div class="pane">
+<div class="graph">
+<figure>
+<div class="labels">
+<div><span class="small">Original</span><strong id="original" class="base"></strong></div>
+<div><span id="comparison" class="small">After the edit</span><strong id="altered" class="edit"></strong></div>
+</div>
+<svg id="chart" role="img" aria-label="Recorded values for ten synthetic sessions"></svg>
+<figcaption class="legend"><span class="key base">Original series</span><span id="mark" class="key edit">Edit on Mar 3</span><span id="unit"></span></figcaption>
+</figure>
+<p id="why"></p>
+</div>
+<aside class="verdicts" aria-live="polite" aria-atomic="true">
+<h2>What each check saw</h2>
+<dl>
+<div class="item"><dt>Original validator <span id="old" class="badge"></span></dt>
+<dd id="receipt"></dd></div>
+<div class="item"><dt>Ledger replay <span id="current" class="badge"></span></dt>
+<dd id="reason"></dd>
+<dd><code id="disagreement"></code></dd>
+</div>
+</dl>
+<p class="explain">Offsets count from zero inside each calculation. Some checks need prior sessions, so their offsets differ for the same Friday.</p>
+</aside>
+</div>
+</section>
+<noscript><p>Open the table for every recorded result. The interactive comparison requires JavaScript.</p></noscript>
+<details id="all">
+<summary>All 16 edits passed the original validator. Replay caught every one.</summary>
+<p>Each trial starts with the same clean, synthetic report. One field changes on March 3, 2017 and the program updates the receipt. The table shows raw CSV values and the first disagreement recorded by Python. Returns, costs and weights are decimal fractions. The original file rounds each value separately, so the displayed components can differ from the total by a thousandth of a dollar per million.</p>
+<table>
+<thead><tr><th scope="col">Edited field</th><th scope="col">Original</th><th scope="col">Edit</th><th scope="col">Replay message</th></tr></thead>
+<tbody>{{results}}</tbody>
+</table>
+</details>
+<section id="method">
+<h2>Run it yourself</h2>
+<div>
+<p>Run <code>python -m microalpha replay-test --details</code> from an installed source checkout. It generates four years of synthetic weekdays, holds back the first two for calibration and tests 521 later observations. Both validators accept the unchanged report.</p>
+<p>This page plays back those results. The replay checks relationships in the ledger without the input file. A consistent false history could still pass. For a stronger test, supply an independently trusted source to <code>verify --input</code>.</p>
+</div>
+</section>
+<footer>
+<span>Microalpha · Synthetic example · Codex-assisted implementation</span>
+<a href="https://github.com/MateoBodon/microalpha">Code and instructions ↗</a>
+</footer>
+</main>
+<script id="data" type="application/json">{{trace}}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("data").textContent);
+const rows = data.original_window;
+const ns = "http://www.w3.org/2000/svg";
+const ink = "#425c57", teal = "#006b63", clay = "#a43c1c", grid = "#dde4de";
+let edited = true;
+const day = s => new Date(s + "T00:00:00Z").toLocaleDateString("en-US",
+  {timeZone:"UTC", month:"short",day:"numeric"});
+const fmt = (n,d) => Number(n).toLocaleString("en-US", {
+  minimumFractionDigits:d, maximumFractionDigits:d
+});
+function display(value, mode) {
+  if (value === "") return "Missing";
+  if (mode === "date") return day(value) + ", " + value.slice(0,4);
+  if (mode === "cost") return "$" + fmt(value * 1e6,Math.abs(value) < .00001 ? 3 : 2);
+  if (mode === "volume") return fmt(value * 1e6,3) + " ppm";
+  return fmt(value * 100,Math.abs(value) < .05 ? 4 : 2) + "%";
+}
+function svg(tag,attrs,caption) {
+  const e = document.createElementNS(ns,tag);
+  for (const [key,val] of Object.entries(attrs)) e.setAttribute(key,String(val));
+  if (caption !== undefined) e.textContent = caption;
+  $("chart").appendChild(e);
+}
+function draw() {
+  const chart = $("chart");
+  const c = data.cases[$("field").selectedIndex];
+  const [title,mode] = data.fields[c.field];
+  const w = chart.clientWidth, h = chart.clientHeight;
+  const l = mode === "date" ? 70 : w < 400 ? 62 : 76;
+  const r = w - 24, t = 23, b = h - 33;
+  const x = i => l + (r-l)*i/(rows.length-1);
+  const scale = v => mode === "date" ? Date.parse(v+"T00:00:00Z")/86400000
+                  : Number(v) * (mode === "percent" ? 100 : 1e6);
+  const values = rows.map(row => scale(row[c.field]));
+  const hasEdit = c.altered !== "";
+  const altered = hasEdit ? scale(c.altered) : null;
+  // Keep the axis fixed while switching between the two ledger states.
+  const all = hasEdit ? [...values,altered] : values;
+  const lo = mode === "date" ? Math.min(...all) : Math.min(0,...all);
+  const hi = mode === "date" ? Math.max(...all) : Math.max(0,...all);
+  const y = v => b-(b-t)*(v-lo)/(hi-lo || 1);
+  const axis = v => {
+    if (mode === "date") return new Date(Math.round(v)*86400000).toLocaleDateString("en-US",{timeZone:"UTC",month:"short",year:"2-digit"});
+    const n = Math.abs(v);
+    const s = n >= 1000 ? fmt(v/1000,1)+"k" : fmt(v,n>=10 ? 1 : n>0 && n<.1 ? 3 : 2);
+    return mode === "cost" ? "$"+s : s+(mode==="percent" ? "%" : "");
+  };
+  chart.replaceChildren();
+  chart.setAttribute("aria-label", title+" from February 20 through March 3. Original " +
+    display(c.original,mode)+(edited ? ". Edited value "+display(c.altered,mode) : ". No edit."));
+  for (const a of [0, .5, 1]) {
+    const v = lo+(hi-lo)*a;
+    svg("line",{x1:l-3,x2:r,y1:y(v),y2:y(v),stroke:grid});
+    svg("text",{x:l-10,y:y(v)+4,fill:ink,"text-anchor":"end","font-size":12},axis(v));
+  }
+  if (lo < 0 && hi > 0) svg("line",{x1:l-3,x2:r,y1:y(0),y2:y(0),stroke:ink,"stroke-dasharray":"3 3"});
+  for (const i of w < 400 ? [0,4,9] : [0,3,6,9]) {
+    svg("text",{x:x(i),y:h-10,fill:ink,"text-anchor":"middle","font-size":12},day(rows[i].date));
+  }
+  svg("polyline",{points:values.map((v,i)=>x(i)+","+y(v)).join(" "),
+    fill:"none",stroke:teal,"stroke-width":2.5,"stroke-linejoin":"round"});
+  values.forEach((v,i)=>{
+    const a = x(i), d = y(v);
+    svg("circle",{cx:a,cy:d,r:i===9?5.2:3.3,fill:teal,stroke:"#fff","stroke-width":1.4});
+    const title = document.createElementNS(ns,"title");
+    title.textContent = day(rows[i].date)+" · "+display(rows[i][c.field],mode);
+    chart.lastChild.appendChild(title);
+  });
+  if (edited && hasEdit) {
+    const a = x(9), d = y(altered);
+    svg("line",{x1:a,x2:a,y1:y(values[9]),y2:d,stroke:clay,"stroke-width":1.8,"stroke-dasharray":"2 3"});
+    svg("rect",{x:-5.8,y:-5.8,width:11.6,height:11.6,transform:"translate("+a+" "+d+") rotate(45)",
+      stroke:"#fff","stroke-width":1.4,fill:clay});
+  } else if (edited) {
+    svg("circle",{cx:r,cy:y(values[9]),r:9.6,stroke:clay,"stroke-width":2,fill:"none","stroke-dasharray":"4 3"});
+  }
+  $("unit").textContent = ({date:"Signal date by year",volume:"Parts per million of volume",
+    cost:"Dollars per $1 million",percent:"Values shown as percentages"})[mode];
+}
+function badge(id,rejected) {
+  $(id).textContent = rejected ? "Rejected" : "Accepted";
+  $(id).classList.toggle("fail",rejected);
+}
+function render() {
+  const i = $("field").selectedIndex;
+  const c = data.cases[i];
+  const [,mode,why] = data.fields[c.field];
+  $("trial").textContent = (i+1)+" / "+data.cases.length;
+  $("clean").setAttribute("aria-pressed",String(!edited));
+  $("fault").setAttribute("aria-pressed",String(edited));
+  $("original").textContent = display(c.original,mode);
+  $("altered").textContent = display(edited ? c.altered : c.original,mode);
+  $("altered").className = edited ? "edit" : "base";
+  $("comparison").textContent = edited ? "After the edit" : "Value under test";
+  $("mark").hidden = !edited;
+  $("mark").classList.toggle("blank",c.altered==="");
+  $("mark").textContent = c.altered === "" ? "Blank on Mar 3" : "Edit on Mar 3";
+  $("why").textContent = why;
+  badge("old",edited && c.v1_rejected);
+  badge("current",edited && c.replay_rejected);
+  $("receipt").textContent = edited ? "The program wrote the new file and updated the receipt. The original checks still pass."
+    : "The file agrees with the receipt. The original report checks pass.";
+  $("reason").textContent = edited ? "The first disagreement in this trial appeared here."
+    : "The unedited report passed the calculations that can be checked from its ledger.";
+  $("disagreement").hidden = !edited;
+  $("disagreement").textContent = edited ? c.first_disagreement : "";
+  draw();
+}
+function choose(index) {
+  $("field").selectedIndex = (index+data.cases.length)%data.cases.length;
+  try {history.replaceState(null,"","#"+$("field").value)} catch { /* Local files may disallow history changes. */ }
+  render();
+}
+$("reader").hidden = false;
+$("field").addEventListener("change",e=>choose(e.target.selectedIndex));
+$("next").onclick = () => choose($("field").selectedIndex+1);
+$("back").onclick = () => choose($("field").selectedIndex-1);
+$("clean").onclick = () => { edited = false; render(); };
+$("fault").onclick = () => { edited = true; render(); };
+$("jump").onclick = () => { $("all").open = true; };
+function locationState() {
+  const hash = location.hash.slice(1);
+  if (hash === "all") $("all").open = true;
+  const index = data.cases.findIndex(c=>c.field===hash);
+  if (index>=0) {
+    $("field").selectedIndex = index;
+    edited = true;
+    $("field").focus({preventScroll:true});
+    $("reader").scrollIntoView({block:"start"});
+  }
+  render();
+}
+window.addEventListener("hashchange",locationState);
+window.addEventListener("resize",draw);
+window.addEventListener("beforeprint",()=>{ $("all").open = true; draw(); });
+locationState();
+</script>
+</body>
+</html>

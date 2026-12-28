@@ -143,9 +143,32 @@ def main() -> None:
     market_parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
 
     verify_parser = subparsers.add_parser(
-        "verify", help="Verify schemas, chronology, cost identity, and receipt hashes."
+        "verify", help="Check file hashes and replay recognized market ledgers."
     )
     verify_parser.add_argument("artifact_dir")
+    verify_parser.add_argument(
+        "--require-market",
+        action="store_true",
+        help="Require a market ledger replay. A hash-only check will not suffice.",
+    )
+    verify_parser.add_argument(
+        "--input",
+        dest="input_path",
+        help="Replay the market case from a trusted factor CSV, including calibration.",
+    )
+    verify_parser.add_argument(
+        "--resample-seed",
+        type=int,
+        help="Recompute both v1 bootstrap summaries under this seed. Requires --input.",
+    )
+    replay_parser = subparsers.add_parser(
+        "replay-test", help="Challenge the market verifier on a synthetic ledger."
+    )
+    replay_parser.add_argument(
+        "--details",
+        action="store_true",
+        help="Include the synthetic rows, each edit and the first disagreement.",
+    )
 
     args = parser.parse_args()
 
@@ -168,8 +191,30 @@ def main() -> None:
         )
         return
 
+    if args.cmd == "replay-test":
+        from .replay_challenge import challenge
+
+        print(json.dumps(challenge(details=args.details), indent=2))
+        return
+
     if args.cmd == "verify":
-        print(json.dumps(verify_artifact_dir(args.artifact_dir), indent=2))
+        try:
+            report = verify_artifact_dir(
+                args.artifact_dir,
+                input_path=args.input_path,
+                require_market=args.require_market,
+                resample_seed=args.resample_seed,
+            )
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            OverflowError,
+        ) as exc:
+            parser.error(f"verification failed: {exc}")
+        print(json.dumps(report, indent=2, allow_nan=False))
         return
 
     t0 = time.time()

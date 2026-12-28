@@ -1,85 +1,60 @@
-# Benchmarks
+# What does an event cost?
 
-This page documents the active v0.3 engineering benchmark and the retained v0.2
-raw-loop reference. Runtime evidence is host-dependent; deterministic receipts
-and tests remain the correctness claims.
+A million events can pass through a loop without placing a single order.
+For a more useful measurement, give the strategy holdings to resize,
+a broker to schedule the orders and a ledger to charge for fills.
 
-## v0.3 active-workload receipt
+## Two workloads from July 2026
 
-The tracked [`engineering_benchmark_v030.json`](assets/engineering_benchmark_v030.json)
-measures both product reproduction and a materialized order/fill workload on
-Python 3.12.2, Apple arm64:
+| Workload | Events | Filled orders | Events per second |
+| --- | ---: | ---: | ---: |
+| [Active portfolio](assets/engineering_benchmark_v030.json) | 100,000 | 4,770 | 38,767 |
+| [No-op dispatch](assets/audit_lab/benchmark.json) | 1,000,000 | 0 | 1,464,231 |
 
-| Benchmark | Result | What is exercised |
-| --- | ---: | --- |
-| Market Risk Case, median of 3 clean directories | `23.7126 s` | 2,198-session report, bootstrap inference, SVGs, schemas, hashes |
-| Active engine, 100,000 market events | `38,767 events/s` | 10 symbols, target-weight resize, t+1 fills, commission ledger |
-| Active engine peak traced memory | `5.919 MB` | Same 100,000-event workload |
+Both receipts describe one Apple arm64 host on Python 3.12.2. The two
+numbers measure different work. They cannot tell us whether one release
+is faster than another.
 
-The three report runs produced the same receipt. This receipt is a conservative
-single-host reference, not a performance promise. The benchmark hashes its own
-source and the engine, execution, portfolio, and report sources so comparisons
-cannot silently change the workload.
+The [active harness](https://github.com/MateoBodon/microalpha/blob/225fa689abb08fd8df77d008eb5c37942d20249a/benchmarks/bench_v030.py)
+uses ten symbols and changes target weights every 21 sessions. Fills
+arrive at the next tick and incur commission. Memory tracing runs during
+the measurement. Peak traced allocations were about 5.92 MiB. This one
+timing says little about latency on the slowest orders.
 
-```bash
-PYTHONPATH=src python benchmarks/bench_v030.py \
-  --output docs/assets/engineering_benchmark_v030.json
-```
+Each report measurement starts in a new directory. Three builds of the
+market case took 23.09 to 24.83 seconds, with a median of 23.71. All
+three produced the same receipt. The older Audit Lab receipt gives a
+median of 1.37 seconds over five builds of a much smaller synthetic report.
 
-## Retained v0.2 raw-loop reference
+The historical harness writes a fixed July date. Keep new output away
+from the archived receipts. Record the actual date, checkout, host,
+versions, thread count and system load separately. Compare runs of the
+same workload and confirm the event and fill counts before comparing
+times. These figures describe the archive. They are not updated timings
+for the current verifier.
 
-The earlier host-dependent receipt is tracked as
-[`benchmark.json`](assets/audit_lab/benchmark.json):
+## Find where the sample spends its time
 
-| Benchmark | Result | Environment |
-| --- | ---: | --- |
-| Audit Lab, median of 5 clean output directories | `1.3745 s` | Python 3.12.2, Apple arm64 |
-| Event loop, 1,000,000 no-op events | `1,464,231 events/s` | Python 3.12.2, Apple arm64 |
-
-This no-op loop isolates dispatch overhead, but it does not exercise order
-sizing, future fill scheduling, or a cost ledger. It is retained as a narrow
-regression baseline rather than presented as application throughput.
-
-- Script: `benchmarks/bench_engine.py`
-- Purpose: Measures raw event throughput of the engine and Portfolio wiring under a no-op strategy and zero-cost execution model.
-
-## Running the raw loop locally
+Use the [pinned checkout](index.md#try-the-checks). The following commands
+use the bundled synthetic symbols and the standard Python profiler.
+A profile tells you where to investigate. The profiler adds overhead
+and the sample's returns have [known limitations](leakage-safety.md).
 
 ```bash
-python benchmarks/bench_engine.py
+mkdir -p scratch
+python -m microalpha run --config configs/flagship_sample.yaml \
+  --out scratch/profiles --profile > scratch/profile.json
+python - <<'PY'
+import json
+import pstats
+from pathlib import Path
+
+run = json.loads(Path("scratch/profile.json").read_text())
+stats = pstats.Stats(str(Path(run["artifacts_dir"]) / "profile.pstats"))
+stats.strip_dirs().sort_stats("cumulative").print_stats(10)
+PY
 ```
 
-The harness prints a small JSON with the number of processed events, wall-clock seconds, and events/sec.
-
-Historical example on Apple M2 Pro (32GB, macOS 14.6.1):
-
-```
-{"events": 1000000, "sec": 0.773, "evps": 1294141}
-```
-
-Your numbers will vary by hardware, Python version, and build flags. Use the harness to compare relative changes across code revisions (e.g., after refactoring a tight loop).
-
-## Profiling a run
-
-Enable profiling for any CLI run and inspect hotspots with `snakeviz` or `gprof2dot`:
-
-```bash
-microalpha run -c configs/meanrev.yaml --profile
-# or
-MICROALPHA_PROFILE=1 microalpha run -c configs/meanrev.yaml
-```
-
-The engine writes `profile.pstats` under the active run’s artifact directory:
-
-```
-artifacts/<run_id>/profile.pstats
-```
-
-Open it with `snakeviz`:
-
-```bash
-pip install snakeviz
-snakeviz artifacts/<run_id>/profile.pstats
-```
-
-This integrates with the per-run artifacts so profiles travel alongside metrics and trades.
+The report lists the ten functions with the most cumulative time, including
+their callees. Two rows can include the same time. Inspect the call tree
+before adding costs or changing a hot function.

@@ -1,0 +1,68 @@
+/* Use the same paper, ink and type scale as the standalone ledger. */
+:root, [data-md-color-scheme="default"] {
+  --md-text-font: system-ui;
+  --md-code-font: ui-monospace;
+  --md-default-fg-color: #122f2f;
+  --md-default-fg-color--light: #495f5b;
+  --md-primary-fg-color: #122f2f;
+  --md-typeset-a-color: #006b63;
+  --md-accent-fg-color: #993918;
+  --md-default-bg-color: #faf9f4;
+  --md-code-bg-color: #edf0e9;
+  --md-code-fg-color: #163736;
+}
+
+.md-typeset {
+  line-height: 1.67;
+  overflow-wrap: anywhere;
+}
+.md-typeset h1, .md-typeset h2 {
+  color: #122f2f;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  line-height: 1.13;
+  text-wrap: balance;
+}
+.md-typeset h1 {
+  border-top: 3px solid currentColor;
+  padding-top: .58em;
+  font-size: clamp(2.25em, 4vw, 3em);
+  letter-spacing: -.045em;
+  margin-bottom: .5em;
+}
+.md-typeset h2 { font-size: 1.73em; letter-spacing: -.03em; }
+.md-typeset h3 { font-weight: 560; }
+.md-typeset p a, .md-typeset li a, .md-typeset td a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .15em;
+}
+.md-typeset a:focus-visible { outline: 2px solid #993918; outline-offset: 3px; }
+.md-typeset .md-typeset__scrollwrap { margin-inline: 0; }
+.md-typeset .md-typeset__table { padding-inline: 0; width: 100%; }
+.md-typeset table:not([class]) {
+  width: 100%;
+  background: #fffffc;
+  font-size: .86em;
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset table:not([class]) th {
+  min-width: 0;
+  background-color: #e1eee9;
+  font-weight: 620;
+}
+.md-typeset table:not([class]) :is(th, td) { padding: .75em .88em; }
+.md-typeset code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.md-typeset pre { margin-inline: 0; }
+.md-typeset pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.58;
+  padding: 1em 2.15em 1em 1em;
+}
+.md-typeset a img { cursor: zoom-in; }
+@media (max-width: 34em) {
+  .md-typeset table:not([class]) { font-size: .8em; }
+  .md-typeset table:not([class]) :is(th, td) { padding: .65em .45em; }
+  .md-typeset pre > code { font-size: .79em; }
+}

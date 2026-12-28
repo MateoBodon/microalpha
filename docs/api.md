@@ -1,156 +1,123 @@
-# API Reference
+# Python API and CLI
 
-This page summarises the primary extension points for building strategies and tooling on top of Microalpha.
+Run each example from the repository root with this checkout installed.
+The [command examples](examples.md) use the same public entry points.
+The replay commands were added after the v0.3.0 release.
 
-## Market Risk Case (`microalpha.market_case`)
+## Require a market replay
+
+Use `verify_artifact_dir(artifact_dir, *, input_path=None, require_market=False, resample_seed=None)`
+from `microalpha.artifact_verify`. A program that depends on the ledger
+checks should request them explicitly.
 
 ```python
-from microalpha.market_case import run_market_case, validate_market_case_artifacts
+from microalpha.artifact_verify import verify_artifact_dir
 
-result = run_market_case("evidence")
-validate_market_case_artifacts("evidence")
+report = verify_artifact_dir("docs/assets/market_case", require_market=True)
+assert report["verification_scope"] == "market_replay"
+replay = report["replay"]
+print(replay["observations"], replay["independent_decision_windows"])
+print(replay["selection"]["possible_exceedances"])
+print(replay["skipped_checks"], replay["outside_scope"])
 ```
 
-The generator builds the deterministic public-factor report. Validation checks
-required files and columns, strict decision-before-execution chronology, the
-per-row cost identity, and the receipt hashes.
+The published ledger has 2,198 rows and 2,178 complete 21-session windows.
+The stored maxima imply exactly 932 exceedances. On another report, rounding
+can leave a range. Read the limits in the last line before using the result.
 
-## Artifact verification (`microalpha.artifact_verify`)
+| `verification_scope` | What passed |
+| --- | --- |
+| `market_replay` | Receipt hashes and market checks including lagged exposures, costs, summary arithmetic and selection bounds |
+| `receipt_hashes_only` | The files named in a generic receipt match its hashes |
+
+The CLI equivalent of `require_market=True` is `verify DIR --require-market`.
+Both reject a hash-only report. Supply a trusted factor CSV with `input_path`
+or `--input` to check calibration and all four candidate statistics. A supplied
+input also requires a market report. Check `replay["source_replayed"]` for
+that step. Use `resample_seed=20260715` together with `input_path` to
+regenerate the selection maxima and the historical interval estimates.
+The returned `replay["resampling"]` reports the assumed seed, number of
+ordered matches, count before rounding and interval endpoints checked.
+The receipt does not identify the seed. See the
+[reproduction guide](reproducibility.md) for the interpretation and
+[market study](market-case.md) for the input format. No check establishes
+the authenticity of the supplied receipt.
+
+## Generate a report
+
+`run_audit_lab` creates synthetic controls. This example checks the files
+against their new receipt and discards the temporary directory on exit.
 
 ```python
-from microalpha.artifact_verify import verify_artifacts
+from tempfile import TemporaryDirectory
 
-verification = verify_artifacts("docs/assets/market_case")
-```
-
-The generic verifier dispatches to the Market Risk Case's semantic checks and
-also verifies hash-bound Audit Lab bundles.
-
-## Audit Lab (`microalpha.audit_lab`)
-
-```python
+from microalpha.artifact_verify import verify_artifact_dir
 from microalpha.audit_lab import run_audit_lab
 
-result = run_audit_lab("evidence", seed=20260715)
+with TemporaryDirectory() as folder:
+    result = run_audit_lab(folder, seed=20260715)
+    check = verify_artifact_dir(result["artifact_dir"])
+    assert check["receipt_sha256"] == result["receipt_sha256"]
+    assert check["verification_scope"] == "receipt_hashes_only"
 ```
 
-`run_audit_lab` returns the output directory, receipt SHA-256, and exact result
-payload. Canonical files exclude clocks, hosts, and absolute paths.
+`microalpha.market_case.run_market_case(output_dir, *, input_path=DEFAULT_INPUT, seed=20260715)`
+writes the v1 market files. Its `verification` field comes from the original
+`validate_market_case_artifacts(output_dir)` checks. Call
+`verify_artifact_dir` separately for the independent replay. Both generators
+write directly into the directory you supply. Give each its own directory.
 
-## Multiple-testing control (`microalpha.multiple_testing`)
+## Reject a late observation
+
+Pass aligned one-dimensional timestamps in the same units. A row available
+exactly at decision time passes. Missing times and later arrivals fail.
 
 ```python
+from microalpha.point_in_time import PointInTimeViolation, require_point_in_time
+
+try:
+    require_point_in_time([10, 10], [10, 11], row_ids=["first", "revision"])
+except PointInTimeViolation as error:
+    assert error.count == 1 and error.row_ids == ("revision",)
+else:
+    raise AssertionError("The late revision passed")
+```
+
+## Compare two candidates against one benchmark
+
+Each row is one date. Align the series before converting to arrays.
+This small fixture illustrates the statistic and the finite-sample correction.
+
+```python
+import numpy as np
+
 from microalpha.multiple_testing import centered_max_statistic_test
 
-result = centered_max_statistic_test(
-    candidate_returns,
-    benchmark_returns=benchmark_returns,
-    candidate_names=["model_a", "model_b"],
-    seed=7,
-    num_bootstrap=2000,
+benchmark = np.array([0.002, -0.001, 0.003, 0.0, -0.002, 0.001])
+difference = np.array([0.001, -0.001, 0.002, -0.001, 0.001, 0.001])
+test = centered_max_statistic_test(
+    np.column_stack([benchmark + difference, benchmark - difference]),
+    benchmark_returns=benchmark,
+    candidate_names=["plus", "minus"],
+    method="stationary", block_length=2, num_bootstrap=199, seed=7,
 )
+assert test["best_candidate"] == "plus"
+hits = sum(x >= test["observed_statistic"] for x in test["distribution"])
+assert test["p_value"] == (1 + hits) / 200
 ```
 
-The function tests whether the best candidate has a positive expected return
-differential to an explicit benchmark. It null-centers the differential matrix
-and synchronously resamples timestamps across all candidates.
+The test subtracts the benchmark, centers each differential for resampling
+and draws the same rows across columns. It tests for a positive mean
+differential across the candidate set. The paired Sharpe intervals in the
+market replay answer a different question.
 
-## Point-in-time gate (`microalpha.point_in_time`)
+## Run a configuration
 
-```python
-from microalpha.point_in_time import require_point_in_time
+- `microalpha.runner.run_from_config(config_path, override_artifacts_dir=None)`
+  runs one configuration.
+- `microalpha.walkforward.run_walk_forward(config_path, override_artifacts_dir=None, reality_check_method=None, reality_check_block_len=None)`
+  runs the rolling evaluator. See the [fold boundary check](examples.md#inspect-fold-boundaries) before using its outputs.
 
-require_point_in_time(decision_at, available_at, row_ids=observation_ids)
-```
-
-The gate fails closed when any feature row becomes available after its decision
-timestamp. `PointInTimeViolation` exposes exact `count` and `row_ids` fields for
-auditable failure reports.
-
-## Runner (`microalpha.runner`)
-
-- `run_from_config(path: str, override_artifacts_dir: str | None = None) -> dict`
-  - Loads a YAML config, resolves paths, executes the backtest, and returns a manifest-style dictionary containing artifact paths.
-  - `override_artifacts_dir` overrides the root output directory without modifying the on-disk YAML.
-- `prepare_artifacts_dir(cfg_path: Path, config: dict) -> tuple[str, Path]`
-  - Allocates an isolated `artifacts/<run_id>` directory for each run.
-
-## Engine (`microalpha.engine.Engine`)
-
-```python
-Engine(data, strategy, portfolio, broker, rng: numpy.random.Generator | None = None)
-```
-
-- Streams `MarketEvent`s from the data handler, enforces monotonic timestamps, and routes signals/orders/fills between components.
-- Accepts a `numpy.random.Generator` for reproducibility; randomness is typically consumed by downstream components (e.g., latency models) rather than the engine itself.
-
-Profiling:
-- Set `MICROALPHA_PROFILE=1` or pass `--profile` via the CLI to record a `profile.pstats` under the active run’s artifact directory.
-
-## Data (`microalpha.data.CsvDataHandler`)
-
-```python
-CsvDataHandler(csv_dir: Path, symbol: str, mode: str = "exact")
-```
-
-- Loads OHLCV CSV data and produces chronological `MarketEvent`s via `stream()`.
-- `get_latest_price(ts)` supports `"exact"` and `"ffill"` modes for timestamp alignment.
-- `get_future_timestamps(start_ts, n)` schedules TWAP child orders without lookahead.
-- `get_recent_prices(symbol, end_ts, lookback)` for sizing; `get_volume_at(symbol, ts)` for VWAP.
-
-## Portfolio (`microalpha.portfolio.Portfolio`)
-
-```python
-Portfolio(data_handler, initial_cash, *, max_exposure=None, max_drawdown_stop=None,
-          turnover_cap=None, kelly_fraction=None, trade_logger=None,
-          capital_policy=None)
-```
-
-- Tracks cash, inventory, and equity while enforcing exposure/drawdown/turnover limits.
-- Treats `Signal.meta["target_weight"]` as a desired portfolio weight and emits
-  only the delta needed to resize, close, or flip the position. The older
-  `weight` field retains its legacy full-order-size semantics.
-- Emits fills to the `JsonlWriter` (`trade_logger`) so executions are captured in `trades.jsonl`.
-- Provides `on_market`, `on_signal`, and `on_fill` hooks consumed by the engine.
-- Adds realized PnL attribution per fill (average-cost) under `realized_pnl` and cumulative `cum_realized_pnl` in trades.
-- Resolve config-driven capital policies via `capital_policy` in YAML; the runner instantiates them automatically.
-
-## Broker & Execution (`microalpha.broker`, `microalpha.execution`)
-
-- `SimulatedBroker(executor)` – plans execution slices and materializes each fill only when the engine reaches its scheduled market event.
-- `ExecutionPlan(timestamp, order, qty)` – immutable pending slice. Market-data executors do not read a future price when creating it.
-- `Executor` – base class implementing simple price-impact + commission fills against the `DataHandler`.
-- `TWAP` – splits orders evenly across future timestamps supplied by the data handler.
-- `VWAP` – the safe Engine planning path uses equal ex-ante slices because
-  realized future volume is not available at order time. Its direct `execute()`
-  compatibility method can reproduce an offline realized-volume benchmark, but
-  must not be used as a chronology-safe simulation path.
-- `ImplementationShortfall` – front-loaded geometric schedule controlled by `urgency`.
-- `SquareRootImpact` / `KyleLambda` – stylised impact models for execution cost studies.
-- `LOBExecution` – routes orders to the in-memory level-2 book (`microalpha.lob.LimitOrderBook`) with latency simulation.
-- Supply `slippage` in YAML to enable `VolumeSlippageModel` without hand-wiring objects.
-
-## Logging (`microalpha.logging.JsonlWriter`)
-
-```python
-JsonlWriter(path: str)
-```
-
-- Creates parent directories, writes JSON-serialised objects per line, and flushes eagerly so artifacts remain tail-able.
-
-Refer to the module docstrings and tests for deeper examples of composing these components.
-
-## Capital Allocation (`microalpha.capital`)
-
-- `VolatilityScaledPolicy(lookback=20, target_dollar_vol=10000)` scales base order qty inversely to recent per-symbol volatility.
-- Pass into `Portfolio(..., capital_policy=VolatilityScaledPolicy(...))` or declare under `capital_policy` in YAML to enable per-name risk targeting.
-
-## CLI (`microalpha.cli`)
-
-- `microalpha audit-demo [--out DIR] [--seed INT]`
-- `microalpha market-demo [--out DIR] [--seed INT]`
-- `microalpha verify <artifact-dir>`
-- `microalpha run -c <cfg> [--out DIR] [--profile]`
-- `microalpha wfv -c <cfg> [--out DIR] [--profile]`
-
-`--out` overrides the artifacts root directory; `--profile` enables cProfile.
+Both accept a YAML path and return a dictionary. The output override selects
+a parent directory. Pass the returned `artifacts_dir` to `report --artifact-dir`.
+See [Architecture](architecture.md) for order sizing and the execution clock.

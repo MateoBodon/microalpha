@@ -1,0 +1,24 @@
+{
+  "run_name": "20261228_004032_ticket-100_replay-guide",
+  "ticket_id": "ticket-100",
+  "started_at_utc": "2026-12-28T00:40:32Z",
+  "finished_at_utc": "2026-12-28T01:31:43Z",
+  "git_sha_before": "6c1e66a930d97962910aaad5caa0582702ef3d9e",
+  "git_sha_after": "a6a0789eef0934224e96035e171ef1a9696f2361",
+  "branch_name": "feat/ticket-100-market-audit",
+  "host_env_notes": "macOS arm64 / Python 3.12 / synthetic controls and public replay",
+  "dataset_id": "market-case-v1-and-synthetic-controls",
+  "config_paths": [],
+  "config_sha256": {},
+  "artifact_paths": [
+    "docs/assets/replay.html"
+  ],
+  "report_paths": [
+    "README.md",
+    "docs/market-case.md",
+    "docs/reproducibility.md",
+    "docs/leakage-safety.md",
+    "docs/examples.md"
+  ],
+  "web_sources": []
+}

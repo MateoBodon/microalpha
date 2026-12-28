@@ -1,96 +1,77 @@
-# Audit Lab
+# How to make a useless strategy look good
 
-Audit Lab is a deterministic, known-ground-truth correctness fixture. It creates
-invalid positive results on purpose, runs the corresponding safe controls, and
-writes a byte-stable evidence set.
+Start with 128 random strategies. Look at all 756 days of returns. Keep
+the winner and report its annualized Sharpe of 1.38. The arithmetic is
+right. The model got to see its own exam.
+
+Audit Lab deliberately makes four common mistakes. Every return here
+comes from a synthetic example. The size of each effect depends on the
+example. The lesson is how to catch it.
+
+[![Four synthetic comparisons of data timing, execution, costs and selection](assets/audit_lab/audit_lab.svg)](assets/audit_lab/audit_lab.svg)
+
+## Run all four experiments
+
+Use the [pinned installation](index.md#try-the-checks). The generator runs
+offline and uses NumPy arrays with seed `20260715`.
 
 ```bash
-microalpha audit-demo
+python -m microalpha audit-demo --out scratch/audit
+python -m microalpha verify scratch/audit
 ```
 
-No network, provider, credential, licensed row, or hidden holdout is accessed.
-The only inputs are schema `microalpha.audit-lab.v1`, seed `20260715`, and
-NumPy-generated arrays bound by `input_sha256`.
+The second command compares the files with their receipt. Its scope is
+`receipt_hashes_only`. The [reproduction guide](reproducibility.md)
+shows how to compare your run with the published files.
 
-The fixture uses transparent NumPy oracle constructions so every injected
-failure has known ground truth. The production `Engine` and `ExecutionPlan`
-path is guarded by
-[`test_tplus1_execution.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_tplus1_execution.py),
-while the shared max-statistic implementation is guarded by
-[`test_multiple_testing.py`](https://github.com/MateoBodon/microalpha/blob/main/tests/test_multiple_testing.py).
+## Four ways to change the answer
 
-## Four paired audits
+### Choose the winner after the race
 
-### 1. Point-in-time availability
+Ranking all 128 candidates on the full sample picks `noise_102`.
+Instead, rank them on the first 504 dates and then open the last 252.
+The chosen model is now `noise_089`. Its Sharpe on those last dates
+is −1.28. These are different models evaluated over different spans.
+The gap between the numbers is an illustration of selection risk,
+not an estimate of its average size.
 
-The unsafe feature is a revised value that contains the contemporaneous return
-but is not available until two sessions later. Using it at the decision time
-creates Sharpe `+20.5276`. The safe path enforces
-`available_at <= decision_at`, blocks all 756 unavailable rows, and produces
-Sharpe `−0.1728` from the information actually available.
+A second check asks how surprising the best mean return is when the
+whole family is considered. Center each candidate relative to zero
+and resample the same dates for every candidate in a draw. The
+[max-statistic test](api.md#compare-two-candidates-against-one-benchmark)
+gives p = 0.601 for the noise family. A separate planted positive
+control gives p = 0.001. One planted effect cannot establish power
+against smaller effects.
 
-The same public `require_point_in_time` gate raises `PointInTimeViolation` with
-the exact violating row IDs and count instead of silently dropping late data.
+### Trade on a future revision
 
-### 2. Event-time execution
+The revised feature contains today's return and becomes available
+two sessions later. The invalid calculation gets a Sharpe of 20.53.
+Enforce `available_at <= decision_at` and all 756 late observations
+are blocked. Using only the available information gives −0.17.
+The [API example](api.md#reject-a-late-observation) identifies the
+offending rows.
 
-The unsafe oracle observes a return and fills on the same tick, producing Sharpe
-`+21.8860`. The safe vector fixture shifts the signal to the next observation;
-its Sharpe is `+0.1739`.
+### Fill at a price you just observed
 
-The separate production regression test uses a clock-guarded data handler: any attempt to read a
-future price before its event raises immediately. It also records cash and
-positions at each strategy callback, proving the future fill cannot mutate
-state early.
+Using a return to choose a position that already earned that return
+gives a Sharpe of 21.89. Waiting one observation gives 0.17.
+This demonstration shifts an array. A separate [execution test](https://github.com/MateoBodon/microalpha/blob/225fa689abb08fd8df77d008eb5c37942d20249a/tests/test_tplus1_execution.py)
+guards price reads and checks cash and positions while a fill is pending.
 
-### 3. Cost reconciliation
+### Leave out costs
 
-A labeled planted control has gross Sharpe `+0.5668`. Commission, half-spread,
-impact, and borrow costs reduce it to `−0.6753`. Net returns reconcile exactly:
+The gross strategy scores 0.57. Deduct commission, half-spread, impact
+and borrow each day and it scores −0.68. For this fixture the largest
+absolute difference between the net return and gross less those four
+components is zero. The rates are chosen for the example. A real trade
+would need its own cost model.
 
-```text
-net = gross - commission - half_spread - impact - borrow
-max absolute residual = 0.0
-```
+## Examine the evidence
 
-These costs are fixture parameters, not empirical venue calibration.
-
-### 4. Model-selection control
-
-Searching 128 noise strategies over the full sample finds an apparent winner at
-Sharpe `+1.3802`. A model selected only on the first 504 observations scores
-`−1.2781` on the untouched final 252 observations.
-
-The max-statistic test evaluates every candidate as a return differential to an
-explicit zero-return benchmark. It recenters differentials under the null and
-uses the same stationary-bootstrap timestamps for every candidate, preserving
-cross-model dependence. The noise family is not promoted (`p=0.601`); a labeled
-planted positive control is detected (`p=0.001`).
-
-## Canonical artifacts
-
-| File | Purpose |
-| --- | --- |
-| [`audit_results.json`](assets/audit_lab/audit_results.json) | Exact metrics and claim boundary |
-| [`comparison.csv`](assets/audit_lab/comparison.csv) | Four-row machine-readable comparison |
-| [`audit_lab.svg`](assets/audit_lab/audit_lab.svg) | Reviewer-facing result graphic |
-| [`data_lineage.svg`](assets/audit_lab/data_lineage.svg) | Architecture and data-lineage graphic |
-| [`receipt.json`](assets/audit_lab/receipt.json) | Input and artifact SHA-256 hashes |
-
-The receipt itself has SHA-256
-`6e36c2397696d7e9eecbd058cbfc1ba522c8ffba7e5798224de86b20457b6575`.
-Paths, clocks, hostnames, and Git metadata are excluded from canonical bytes.
-
-## Python API
-
-```python
-from microalpha.audit_lab import run_audit_lab
-
-result = run_audit_lab("evidence")
-assert result["receipt_sha256"] == (
-    "6e36c2397696d7e9eecbd058cbfc1ba522c8ffba7e5798224de86b20457b6575"
-)
-```
-
-This equality verifies the fixture and generator version used by this release;
-it is not a universal hash across future schema versions.
+The [four-row table](assets/audit_lab/comparison.csv) gives the precise
+comparisons. The [full results](assets/audit_lab/audit_results.json)
+identify both selected candidates, each cost and the test outcomes.
+The [data flow](assets/audit_lab/data_lineage.svg) traces the steps to
+the [receipt](assets/audit_lab/receipt.json). For an application that
+generates its own report, use the [Python example](api.md#generate-a-report).

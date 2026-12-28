@@ -9,6 +9,21 @@ commands:
 
 # Current Results
 
+## December 2026 review
+
+**Keep the historical rolling and flagship examples below out of
+performance comparisons.** The [timing review](../docs/leakage-safety.md)
+documents a cash restart, overlapping dates, an early universe snapshot
+and a training grid with no score separation.
+
+The separate [market replay](../docs/market-case.md) checked 2,198 daily
+observations. With the original factor input and default seed assumption,
+it reproduced all 1,999 maxima in order, 932 exceedances and four interval
+endpoints. The corrected selection p-value remains 0.4665. The paired
+15-session interval for the cash-relative Sharpe difference includes zero.
+
+# Historical results
+
 
 ## Sample bundle (README + artifacts)
 
@@ -76,3 +91,12 @@ commands:
 
 
 Sources: `README.md`, `PROGRESS.md`, `docs/results_wrds.md`, `docs/results_wrds_smoke.md`, sample metrics under `artifacts/sample_flagship/`, `artifacts/sample_wfv/`, `artifacts/sample_wfv_holdout/`, and recent `docs/agent_runs/*/RESULTS.md`.
+
+## Independent market case replay
+
+The published ledger yields excess Sharpe of 0.8275 net and 0.7058 for
+both benchmarks. The paired 15-session interval for the difference spans
+−0.240 to +0.478. The original corrected mean differential return test
+remains p=0.4665. See docs/market-case.md for scope and commands.
+
+The 1,999 recorded maxima imply exactly 932 exceedances. All five path summaries and nine annual folds reconcile to the rounded ledger.

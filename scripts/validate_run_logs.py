@@ -36,8 +36,8 @@ REQUIRED_META_KEYS = (
     "web_sources",
 )
 
-TICKET_RE = re.compile(r"^ticket-\d{2}$")
-TICKET_HEADER_RE = re.compile(r"^##\s+(ticket-\d{2})\b", re.IGNORECASE)
+TICKET_RE = re.compile(r"^ticket-(?:\d{2}|[1-9]\d{2,})$")
+TICKET_HEADER_RE = re.compile(r"^##\s+(ticket-(?:\d{2}|[1-9]\d{2,}))\b", re.IGNORECASE)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -81,7 +81,7 @@ def validate_meta(
     require(
         isinstance(ticket_id, str) and TICKET_RE.match(ticket_id),
         errors,
-        f"{meta_path}: ticket_id '{ticket_id}' is not in ticket-XX format",
+        f"{meta_path}: ticket_id '{ticket_id}' needs at least two digits after ticket-",
     )
     if isinstance(ticket_id, str) and ticket_ids:
         require(
