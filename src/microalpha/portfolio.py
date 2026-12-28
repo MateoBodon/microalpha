@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Dict, Iterable, List, Literal, Mapping, cast
 
+from .data import StrictDailyPanel
 from .events import FillEvent, LookaheadError, MarketEvent, OrderEvent, SignalEvent
 from .logging import JsonlWriter
 from .market_metadata import SymbolMeta
@@ -45,6 +46,7 @@ class Portfolio:
         order_flow: "OrderFlowDiagnostics | None" = None,
     ):
         self.data_handler = data_handler
+        self._daily = isinstance(data_handler, StrictDailyPanel)
         self.initial_cash = initial_cash
         self.cash = initial_cash
         self.positions: Dict[str, PortfolioPosition] = {}
@@ -87,39 +89,27 @@ class Portfolio:
         self._last_sizing_reject_reason: str | None = None
         if borrow_cfg is not None:
             if isinstance(borrow_cfg, Mapping):
-                self.borrow_fee_bps = (
-                    float(borrow_cfg["annual_fee_bps"])
-                    if borrow_cfg.get("annual_fee_bps") is not None
-                    else None
-                )
-                self.borrow_fee_floor_bps = (
-                    float(borrow_cfg["floor_bps"])
-                    if borrow_cfg.get("floor_bps") is not None
-                    else None
-                )
-                if borrow_cfg.get("multiplier") is not None:
-                    self.borrow_fee_multiplier = float(
-                        borrow_cfg.get("multiplier", 1.0)
-                    )
+                annual = borrow_cfg.get("annual_fee_bps")
+                floor = borrow_cfg.get("floor_bps")
+                multiplier = borrow_cfg.get("multiplier")
             else:
-                self.borrow_fee_bps = (
-                    float(getattr(borrow_cfg, "annual_fee_bps"))
-                    if getattr(borrow_cfg, "annual_fee_bps", None) is not None
-                    else None
-                )
-                self.borrow_fee_floor_bps = (
-                    float(getattr(borrow_cfg, "floor_bps"))
-                    if getattr(borrow_cfg, "floor_bps", None) is not None
-                    else None
-                )
-                if getattr(borrow_cfg, "multiplier", None) is not None:
-                    self.borrow_fee_multiplier = float(
-                        getattr(borrow_cfg, "multiplier")
-                    )
+                annual = getattr(borrow_cfg, "annual_fee_bps", None)
+                floor = getattr(borrow_cfg, "floor_bps", None)
+                multiplier = getattr(borrow_cfg, "multiplier", None)
+            if annual is not None:
+                self.borrow_fee_bps = float(annual)
+            if floor is not None:
+                self.borrow_fee_floor_bps = float(floor)
+            if multiplier is not None:
+                self.borrow_fee_multiplier = float(multiplier)
 
     def on_market(self, event: MarketEvent) -> None:
         self._record_equity(
-            event.timestamp, apply_borrow_costs=True, overwrite_last=True
+            event.timestamp,
+            # In a synchronized daily panel, finance only positions carried
+            # into this session. Later symbols must not charge a new short.
+            apply_borrow_costs=not self._daily or self.current_time != event.timestamp,
+            overwrite_last=True,
         )
 
     def refresh_equity_after_fills(self, timestamp: int) -> None:
@@ -221,8 +211,8 @@ class Portfolio:
                 self.order_flow.record_order_drop("missing_price", signal=signal)
             return []
 
-        if target_weight_request:
-            target_weight = float(signal.meta["target_weight"])  # type: ignore[index]
+        if target_weight_request and signal.meta is not None:
+            target_weight = float(signal.meta["target_weight"])
             equity = self.last_equity if self.last_equity else self.initial_cash
             desired_qty = int(target_weight * equity / price) if equity > 0 else 0
             current_qty = self.positions.get(signal.symbol, PortfolioPosition()).qty
@@ -508,7 +498,9 @@ class Portfolio:
 
         meta = self._symbol_meta.get(key)
         raw_bps = (
-            meta.borrow_fee_annual_bps if meta and meta.borrow_fee_annual_bps else None
+            meta.borrow_fee_annual_bps
+            if meta and (self._daily or meta.borrow_fee_annual_bps)
+            else None
         )
         if raw_bps is None and self.borrow_fee_bps is not None:
             raw_bps = self.borrow_fee_bps
@@ -527,7 +519,9 @@ class Portfolio:
         if prev_day == current_day:
             return 0.0
 
-        if prev_day is None:
+        if self._daily or prev_day is None:
+            # One annual-rate/252 debit per observed daily session. Legacy
+            # calendars retain their separate convention for elapsed days.
             days = 1
         else:
             days = max(current_day - prev_day, 1)

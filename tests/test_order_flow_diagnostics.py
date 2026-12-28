@@ -35,7 +35,8 @@ def test_order_flow_diagnostics_populated(tmp_path):
     universe_path = tmp_path / "universe.csv"
     pd.DataFrame(
         {
-            "date": ["2020-02-14", "2020-02-14"],
+            # The first decision is February 3. Use a completed January file.
+            "date": ["2020-01-31", "2020-01-31"],
             "symbol": ["AAA", "BBB"],
             "sector": ["A", "B"],
             "adv_20": [1_000_000.0, 1_000_000.0],
@@ -75,6 +76,8 @@ def test_order_flow_diagnostics_populated(tmp_path):
 
     assert payload["entries"]
     entry = max(payload["entries"], key=lambda item: item["orders_created_count"])
+    assert entry["period_end"] == entry["rebalance_date"]
+    assert pd.Timestamp(entry["snapshot_date"]) < pd.Timestamp(entry["decision_at"])
     assert entry["selected_long"] >= 1
     assert entry["target_weights_nonzero_count"] >= 1
     assert entry["orders_created_count"] >= 1

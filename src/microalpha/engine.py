@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import cProfile
 import os
+from collections import ChainMap
 from pathlib import Path
 from typing import Iterable
 
 import numpy as np
 
+from .daily_orders import daily_orders
+from .data import StrictDailyPanel
 from .events import FillEvent, LookaheadError, MarketEvent, OrderEvent, SignalEvent
 from .execution import ExecutionPlan
 
@@ -18,9 +21,26 @@ class Engine:
         self, data, strategy, portfolio, broker, rng: np.random.Generator | None = None
     ):
         self.clock: int | None = None
+        if getattr(strategy, "strict_daily", False) and (
+            not isinstance(data, StrictDailyPanel)
+            or data.mode != "exact"
+            or data.symbols != strategy.symbols
+        ):
+            raise ValueError(
+                "Strict daily strategy requires a matching StrictDailyPanel."
+            )
+        self._daily = getattr(strategy, "strict_daily", False)
         self.data = data
         self.strategy = strategy
         self.portfolio = portfolio
+        # Dated sectors override static configuration for the active snapshot.
+        # Keep the changing map live without writing back into a shared config.
+        self._known_sectors: dict[str, str] = {}
+        sectors = getattr(strategy, "sector_map", None)
+        if isinstance(sectors, dict) and hasattr(portfolio, "sector_of"):
+            portfolio.sector_of = ChainMap(
+                sectors, self._known_sectors, portfolio.sector_of
+            )
         self.broker = broker
         self.rng = rng or np.random.default_rng()
         self._pending_equity_refresh_ts: int | None = None
@@ -64,6 +84,25 @@ class Engine:
 
         signals_iter: Iterable[SignalEvent] = self.strategy.on_market(market_event)
         signals = list(signals_iter)
+        if self._daily and self.strategy.rebalanced_at == market_event.timestamp:
+            # A name can leave today's eligibility list before its sale fills.
+            # Keep its last classification for limits on remaining inventory.
+            self._known_sectors.update(self.strategy.sector_map)
+            if self._pending_executions:
+                raise ValueError(
+                    "A new rebalance has pending slices from the last decision."
+                )
+            names = {signal.symbol for signal in signals}
+            for symbol, position in sorted(self.portfolio.positions.items()):
+                if position.qty and symbol not in names:
+                    signals.append(
+                        SignalEvent(
+                            market_event.timestamp,
+                            symbol,
+                            "EXIT",
+                            meta={"target_weight": 0.0},
+                        )
+                    )
         order_flow = getattr(self.portfolio, "order_flow", None)
         if order_flow and signals:
             try:
@@ -74,6 +113,11 @@ class Engine:
                 order_flow.record_error(
                     f"begin_rebalance_error: {type(exc).__name__}: {exc}"
                 )
+        batch = (
+            daily_orders(self.portfolio, signals, market_event.timestamp)
+            if self._daily and signals
+            else {}
+        )
         same_day_fill = False
         for signal in signals:
             if signal.timestamp < self.clock:
@@ -81,7 +125,11 @@ class Engine:
             if signal.timestamp > self.clock:
                 raise LookaheadError("signal time > current clock")
 
-            orders: Iterable[OrderEvent] = self.portfolio.on_signal(signal)
+            orders: Iterable[OrderEvent]
+            if self._daily:
+                orders = [batch[signal.symbol]] if signal.symbol in batch else []
+            else:
+                orders = self.portfolio.on_signal(signal)
             for order in orders:
                 plans = self._plan_execution(order, market_event.timestamp)
                 if not plans:
@@ -99,6 +147,10 @@ class Engine:
                     if plan.timestamp < market_event.timestamp:
                         raise LookaheadError("planned fill before current market event")
                     if plan.timestamp == market_event.timestamp:
+                        if self._daily:
+                            raise ValueError(
+                                "Strict daily targets cannot fill on their decision date."
+                            )
                         fill = self._materialize(plan)
                         if fill is not None:
                             if order_flow:
@@ -166,6 +218,16 @@ class Engine:
         order_flow = getattr(self.portfolio, "order_flow", None)
         applied = False
         for plan in due:
+            if self._daily and self.portfolio.drawdown_halted:
+                # Cancel a still-pending increase before observing its fill.
+                # A whole slice must reduce without crossing through zero.
+                held = self.portfolio.positions.get(plan.order.symbol)
+                qty = held.qty if held is not None else 0
+                delta = plan.qty if plan.order.side == "BUY" else -plan.qty
+                if qty * delta >= 0 or abs(delta) > abs(qty):
+                    if order_flow:
+                        order_flow.record_broker_reject(plan.order, "drawdown_halted")
+                    continue
             fill = self._materialize(plan)
             if fill is None:
                 continue
