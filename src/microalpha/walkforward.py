@@ -8,7 +8,7 @@ import warnings
 from dataclasses import asdict
 from itertools import product
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Sequence, Tuple, cast
+from typing import Any, Dict, List, Literal, Mapping, Sequence, Tuple, cast
 
 import numpy as np
 import pandas as pd
@@ -17,7 +17,7 @@ import yaml
 from .broker import SimulatedBroker
 from .config import BacktestCfg, ExecModelCfg
 from .config_wfv import NonDegenerateCfg, RealityCheckCfg, WFVCfg
-from .data import CsvDataHandler, DataHandler, MultiCsvDataHandler
+from .data import CsvDataHandler, DataHandler, MultiCsvDataHandler, StrictDailyPanel
 from .engine import Engine
 from .execution import (
     TWAP,
@@ -29,12 +29,14 @@ from .execution import (
     SquareRootImpact,
 )
 from .execution_safety import evaluate_execution_safety
+from .fold_index import BASIS, FoldIndex, day, windows
 from .integrity import evaluate_portfolio_integrity
 from .logging import JsonlWriter
 from .manifest import (
     build as build_manifest,
     extract_config_summary,
     generate_run_id,
+    panel_fingerprint,
     resolve_git_sha,
     write as write_manifest,
 )
@@ -44,6 +46,7 @@ from .multiple_testing import centered_max_statistic_test
 from .order_flow import OrderFlowDiagnostics, infer_non_degenerate_reason
 from .portfolio import Portfolio
 from .runner import (
+    flagship_symbols,
     persist_config,
     persist_exposures,
     prepare_artifacts_dir,
@@ -226,7 +229,7 @@ def run_walk_forward(
         unsafe_reasons=unsafe_reasons,
         execution_alignment=exec_alignment,
     )
-    write_manifest(manifest, str(artifacts_dir))
+    write_manifest(manifest, str(artifacts_dir), pending=True)
     persist_config(cfg_path, artifacts_dir)
 
     trade_logger = JsonlWriter(str(artifacts_dir / "trades.jsonl"))
@@ -241,17 +244,20 @@ def run_walk_forward(
     if not param_grid:
         raise ValueError("Parameter grid is required for walk-forward validation")
 
+    if any(not choices for choices in param_grid.values()):
+        raise ValueError("Parameter grid contains empty choices.")
+
     training_days = int(cfg.walkforward.training_days)
     testing_days = int(cfg.walkforward.testing_days)
-    start_date = pd.Timestamp(cfg.walkforward.start)
-    end_date = pd.Timestamp(cfg.walkforward.end)
+    start_date = day(cfg.walkforward.start)
+    end_date = day(cfg.walkforward.end)
 
     holdout_start: pd.Timestamp | None = None
     holdout_end: pd.Timestamp | None = None
     selection_end = end_date
     if cfg.holdout is not None:
-        holdout_start = pd.Timestamp(cfg.holdout.start)
-        holdout_end = pd.Timestamp(cfg.holdout.end)
+        holdout_start = day(cfg.holdout.start)
+        holdout_end = day(cfg.holdout.end)
         if holdout_end < holdout_start:
             raise ValueError("Holdout end date must be on or after holdout start date")
         selection_end = min(end_date, holdout_start - pd.Timedelta(days=1))
@@ -282,12 +288,29 @@ def run_walk_forward(
             if not u_path.exists():
                 raise FileNotFoundError(f"Flagship universe file not found: {u_path}")
             base_params["universe_path"] = str(u_path)
-            universe_df = pd.read_csv(u_path)
-            if "symbol" not in universe_df.columns:
-                raise ValueError("Flagship universe file must contain 'symbol' column")
-            cs_symbols = sorted(universe_df["symbol"].astype(str).str.upper().unique())
+            cs_symbols = flagship_symbols(base_params, u_path)
             base_params["symbols"] = cs_symbols
-        data_handler = MultiCsvDataHandler(csv_dir=data_dir, symbols=cs_symbols)
+            if set(param_grid).intersection(
+                {
+                    "strict_daily",
+                    "symbols",
+                    "universe_path",
+                    "warmup_history",
+                    "warmup_through",
+                }
+            ):
+                raise ValueError(
+                    "The parameter grid cannot change the panel, universe or warmup."
+                )
+        if strategy_name == "FlagshipMomentumStrategy" and base_params.get(
+            "strict_daily"
+        ):
+            data_handler = StrictDailyPanel(data_dir, cs_symbols)
+            data_handler.require_coverage(start_date, selection_end)
+            if holdout_start is not None and holdout_end is not None:
+                data_handler.require_coverage(holdout_start, holdout_end)
+        else:
+            data_handler = MultiCsvDataHandler(csv_dir=data_dir, symbols=cs_symbols)
     else:
         data_handler = CsvDataHandler(csv_dir=data_dir, symbol=symbol)
     if data_handler.data is None:
@@ -296,17 +319,35 @@ def run_walk_forward(
         )
 
     symbol_meta: Dict[str, Any] = {}
-    if getattr(cfg.template, "meta_path", None):
-        meta_resolved = resolve_path(cfg.template.meta_path, cfg_path)
-        symbol_meta = load_symbol_meta(meta_resolved)
+    meta_resolved = (
+        resolve_path(cfg.template.meta_path, cfg_path)
+        if cfg.template.meta_path
+        else None
+    )
+    if meta_resolved is not None:
+        symbol_meta = load_symbol_meta(
+            meta_resolved,
+            required_symbols=(
+                data_handler.symbols
+                if isinstance(data_handler, StrictDailyPanel)
+                else None
+            ),
+        )
 
-    equity_records: List[Dict[str, Any]] = []
+    files: Dict[str, Path] = {}
+    if isinstance(data_handler, StrictDailyPanel):
+        files = {f"close/{s}": data_dir / f"{s}.csv" for s in data_handler.symbols}
+        files["universe"] = Path(base_params["universe_path"])
+        if meta_resolved is not None:
+            files["costs"] = meta_resolved
+    fingerprint = panel_fingerprint(files) if files else None
+    index = FoldIndex(cfg.template.cash)
+    test_trades: list[dict[str, Any]] = []
     folds: List[Dict[str, Any]] = []
     grid_rows: List[Dict[str, Any]] = []
     selection_grid_summaries: List[List[Dict[str, Any]]] = []
     bootstrap_samples: List[float] = []
-    reality_metadata: Dict[str, Any] | None = None
-    reality_pvalues: List[float] = []
+    training_checks: list[dict[str, Any]] = []
     fold_exposure_paths: List[str] = []
     fold_factor_paths: List[str] = []
     total_turnover = 0.0
@@ -321,21 +362,16 @@ def run_walk_forward(
     integrity_checks: list[dict[str, Any]] = []
     integrity_ok = True
 
-    current_date = start_date
     master_rng = np.random.default_rng(cfg.template.seed)
     strategy_class = STRATEGY_MAPPING.get(strategy_name)
     if strategy_class is None:
         raise ValueError(f"Unknown strategy '{strategy_name}'")
 
     try:
-        while (
-            current_date + pd.Timedelta(days=training_days + testing_days + 1)
-            <= selection_end
-        ):
-            train_start = current_date
-            train_end = train_start + pd.Timedelta(days=training_days)
-            test_start = train_end + pd.Timedelta(days=1)
-            test_end = test_start + pd.Timedelta(days=testing_days)
+        for window in windows(start_date, selection_end, training_days, testing_days):
+            fold_index = window.fold_id
+            train_start, train_end = window.train_start, window.train_end
+            test_start, test_end = window.test_start, window.test_end
 
             fold_rng = _spawn_rng(master_rng)
             train_rng = _spawn_rng(fold_rng)
@@ -361,9 +397,12 @@ def run_walk_forward(
                 symbol_meta=symbol_meta,
             )
 
+            # Keep a slot even if the grid produced no admissible strategy.
+            selection_grid_summaries.append(grid_summary)
             if not best_params or not train_metrics:
                 folds.append(
                     {
+                        "fold_id": fold_index,
                         "train_start": str(train_start.date()),
                         "train_end": str(train_end.date()),
                         "test_start": str(test_start.date()),
@@ -379,19 +418,16 @@ def run_walk_forward(
                         "selection_status": "no_valid_candidates",
                     }
                 )
-                current_date += pd.Timedelta(days=testing_days)
                 continue
 
             warmup_prices: List[float] | None = None
             warmup_history: Dict[str, List[float]] | None = None
             if strategy_name in {"CrossSectionalMomentum", "FlagshipMomentumStrategy"}:
                 assert isinstance(data_handler, MultiCsvDataHandler)
-                warmup_history = _collect_cs_warmup_history(
-                    data_handler,
-                    train_start,
-                    train_end,
-                    cs_symbols,
-                )
+                if not isinstance(data_handler, StrictDailyPanel):
+                    warmup_history = _collect_cs_warmup_history(
+                        data_handler, train_start, train_end, cs_symbols
+                    )
             else:
                 assert isinstance(data_handler, CsvDataHandler)
                 warmup_prices = _collect_warmup_prices(
@@ -405,6 +441,8 @@ def run_walk_forward(
                 kwargs.pop("warmup_prices", None)
                 if warmup_history:
                     kwargs["warmup_history"] = warmup_history
+                if isinstance(data_handler, StrictDailyPanel):
+                    kwargs.update(data_handler.history_before(test_start))
                 strategy = strategy_class(**kwargs)
             else:
                 strategy = strategy_class(
@@ -457,8 +495,8 @@ def run_walk_forward(
                     }
             order_flow_payload = _finalize_order_flow(order_flow, filter_diagnostics)
 
-            if portfolio.equity_curve:
-                equity_records.extend(portfolio.equity_curve)
+            link = index.append(window, portfolio.equity_curve, portfolio.trades)
+            test_trades.extend(portfolio.trades)
             total_turnover += float(portfolio.total_turnover)
             total_borrow_cost += float(getattr(portfolio, "borrow_cost_total", 0.0))
             trades_list = getattr(portfolio, "trades", None) or []
@@ -494,7 +532,6 @@ def run_walk_forward(
                         elif realized_val < 0:
                             total_loss_trades += 1
 
-            fold_index = len(folds)
             fold_integrity = evaluate_portfolio_integrity(
                 portfolio,
                 equity_records=portfolio.equity_curve,
@@ -538,6 +575,8 @@ def run_walk_forward(
             test_metrics = compute_metrics(
                 portfolio.equity_curve,
                 portfolio.total_turnover,
+                initial_equity=cfg.template.cash,
+                trades=portfolio.trades,
                 hac_lags=cfg.template.metrics_hac_lags,
             )
 
@@ -559,16 +598,25 @@ def run_walk_forward(
                     "num_models": rc_result.get("num_models"),
                 }
                 distribution = rc_result.get("distribution", [])
+                training_checks.append(
+                    {
+                        "fold_id": fold_index,
+                        **rc_summary,
+                        "draw_offset": len(bootstrap_samples),
+                        "draw_count": len(distribution),
+                        "observed_max_statistic": rc_result.get(
+                            "observed_max_statistic"
+                        ),
+                        "best_candidate": rc_result.get("best_candidate"),
+                    }
+                )
                 bootstrap_samples.extend(float(x) for x in distribution)
-                reality_metadata = dict(rc_summary)
-                if rc_pvalue is not None:
-                    reality_pvalues.append(float(rc_pvalue))
 
             fold_entry = {
-                "train_start": str(train_start.date()),
-                "train_end": str(train_end.date()),
-                "test_start": str(test_start.date()),
-                "test_end": str(test_end.date()),
+                "fold_id": fold_index,
+                **window.dates(),
+                "link": link,
+                "selection_status": "selected",
                 "best_params": best_params,
                 "train_metrics": _metrics_summary(train_metrics),
                 "test_metrics": _metrics_summary(test_metrics),
@@ -593,12 +641,7 @@ def run_walk_forward(
                         phase="train",
                     )
                 )
-            if grid_summary:
-                selection_grid_summaries.append(grid_summary)
-
             folds.append(fold_entry)
-
-            current_date += pd.Timedelta(days=testing_days)
     finally:
         trade_logger.close()
 
@@ -634,6 +677,15 @@ def run_walk_forward(
             "Non-degenerate constraints rejected all candidates "
             f"({criteria_text}; excluded={total_excluded})."
         )
+    supported = [entry for entry in selection_summary if entry["eligible"]]
+    if not folds:
+        selection_failure_reason = (
+            "No complete training and test window before the selection cutoff."
+        )
+    elif selection_failure_reason is None and not supported:
+        selection_failure_reason = (
+            "No candidate has valid scores on every scheduled training window."
+        )
     if selection_failure_reason:
         integrity_ok = False
         integrity_checks.append(
@@ -646,7 +698,7 @@ def run_walk_forward(
             }
         )
 
-    selected_entry = selection_summary[0] if selection_summary else None
+    selected_entry = supported[0] if supported else None
     selected_model = selected_entry["model"] if selected_entry else None
     selected_params = (
         dict(selected_entry.get("params") or {}) if selected_entry else None
@@ -677,12 +729,10 @@ def run_walk_forward(
             if strategy_name in {"CrossSectionalMomentum", "FlagshipMomentumStrategy"}:
                 assert isinstance(data_handler, MultiCsvDataHandler)
                 warmup_start = warmup_end - pd.Timedelta(days=training_days)
-                warmup_history = _collect_cs_warmup_history(
-                    data_handler,
-                    warmup_start,
-                    warmup_end,
-                    cs_symbols,
-                )
+                if not isinstance(data_handler, StrictDailyPanel):
+                    warmup_history = _collect_cs_warmup_history(
+                        data_handler, warmup_start, warmup_end, cs_symbols
+                    )
             else:
                 assert isinstance(data_handler, CsvDataHandler)
                 warmup_prices = _collect_warmup_prices(
@@ -696,6 +746,8 @@ def run_walk_forward(
                 kwargs.pop("warmup_prices", None)
                 if warmup_history:
                     kwargs["warmup_history"] = warmup_history
+                if isinstance(data_handler, StrictDailyPanel):
+                    kwargs.update(data_handler.history_before(holdout_start))
                 holdout_strategy = strategy_class(**kwargs)
             else:
                 holdout_strategy = strategy_class(
@@ -849,6 +901,8 @@ def run_walk_forward(
             holdout_metrics_raw = compute_metrics(
                 holdout_portfolio.equity_curve,
                 holdout_portfolio.total_turnover,
+                initial_equity=cfg.template.cash,
+                trades=holdout_portfolio.trades,
                 hac_lags=cfg.template.metrics_hac_lags,
             )
             holdout_metrics_copy = dict(holdout_metrics_raw)
@@ -856,6 +910,10 @@ def run_walk_forward(
                 pd.DataFrame, holdout_metrics_copy.pop("equity_df", pd.DataFrame())
             )
             holdout_metrics = _stable_metrics(holdout_metrics_copy)
+            for field in ("alpha", "beta", "information_ratio"):
+                holdout_metrics.pop(field, None)
+            holdout_metrics["opening_equity"] = cfg.template.cash
+            holdout_metrics["observations"] = len(holdout_df)
 
             holdout_total_commission = 0.0
             holdout_total_slippage = 0.0
@@ -985,20 +1043,18 @@ def run_walk_forward(
     with folds_path.open("w", encoding="utf-8") as handle:
         json.dump(folds, handle, indent=2)
 
-    aggregated_p_value: float | None = (
-        float(np.mean(reality_pvalues)) if reality_pvalues else None
-    )
-
     bootstrap_path = artifacts_dir / "bootstrap.json"
     with bootstrap_path.open("w", encoding="utf-8") as handle:
         json.dump([float(x) for x in bootstrap_samples], handle, indent=2)
 
     reality_check_path: str | None = None
-    if reality_metadata:
-        rc_payload = dict(reality_metadata)
-        if aggregated_p_value is not None:
-            rc_payload["p_value_mean"] = aggregated_p_value
-        rc_payload["num_samples"] = len(bootstrap_samples)
+    if training_checks:
+        rc_payload = {
+            "scope": "individual_training_windows_only",
+            "statistic": "centered_max_vs_zero_return",
+            "draws": "bootstrap.json",
+            "folds": training_checks,
+        }
         rc_path = artifacts_dir / "reality_check.json"
         with rc_path.open("w", encoding="utf-8") as handle:
             json.dump(rc_payload, handle, indent=2)
@@ -1012,13 +1068,17 @@ def run_walk_forward(
         total_trade_notional / total_num_trades if total_num_trades > 0 else 0.0
     )
     metrics = _summarise_walkforward(
-        equity_records,
+        index.records,
         artifacts_dir,
         total_turnover,
+        initial_equity=cfg.template.cash,
+        trades=test_trades,
         hac_lags=cfg.template.metrics_hac_lags,
         extra_metrics={
-            "reality_check_p_value": aggregated_p_value,
-            "bootstrap_samples": len(bootstrap_samples),
+            "aggregate_basis": BASIS,
+            "training_draws": len(bootstrap_samples),
+            "opening_equity": cfg.template.cash,
+            "observations": len(index.records),
             "borrow_cost_total": float(total_borrow_cost),
             "commission_total": float(total_commission),
             "slippage_total": float(total_slippage),
@@ -1029,6 +1089,17 @@ def run_walk_forward(
         },
     )
 
+    if files and panel_fingerprint(files) != fingerprint:
+        integrity_ok = False
+        selection_failure_reason = "Input files changed during the daily simulation."
+        integrity_checks.append(
+            {
+                "fold": None,
+                "phase": "inputs",
+                "ok": False,
+                "reasons": [selection_failure_reason],
+            }
+        )
     integrity_path = _persist_integrity_checks(
         artifacts_dir, integrity_ok, integrity_checks
     )
@@ -1042,6 +1113,19 @@ def run_walk_forward(
     manifest_payload["integrity_path"] = integrity_path
     manifest_payload["run_invalid"] = bool(not integrity_ok)
     manifest_payload["walkforward"] = {
+        "aggregate_basis": BASIS,
+        "funding": "fixed cash per test, no liquidation or carried positions",
+        "dollar_units": "original independent accounts",
+        "strict_daily": isinstance(data_handler, StrictDailyPanel),
+        "panel_sha256": fingerprint,
+        "input_kind": cfg.input_kind,
+        "execution_mode": cfg.template.exec.limit_mode or "market",
+        "training_days_inclusive": training_days + 1,
+        "testing_days_inclusive": testing_days,
+        "scheduled_windows": len(folds),
+        "scored_windows": sum("link" in fold for fold in folds),
+        "selection_metric": "mean_training_sharpe_full_support",
+        "training_checks": "individual_windows_only",
         "selection_window_start": str(start_date.date()),
         "selection_window_end": str(selection_end.date()),
         "holdout_start": None if holdout_start is None else str(holdout_start.date()),
@@ -1118,19 +1202,49 @@ def _optimise_parameters(
     exclusions: List[Dict[str, Any]] = []
 
     keys = list(param_grid.keys())
+    labels = set()
+    initial_history = (
+        data_handler.history_before(train_start)
+        if isinstance(data_handler, StrictDailyPanel)
+        else {}
+    )
 
     for combination in product(*(param_grid[key] for key in keys)):
         params = dict(zip(keys, combination))
+        label = _format_param_label(params)
+        if label in labels:
+            raise ValueError(f"Ambiguous parameter label {label!r} in the grid.")
+        labels.add(label)
 
         sim_rng = _spawn_rng(rng)
 
         data_handler.set_date_range(train_start, train_end)
         combined = dict(base_params)
         combined.update(params)
+        if initial_history:
+            combined.update(initial_history)
         if strategy_class in (CrossSectionalMomentum, FlagshipMomentumStrategy):
             strategy = strategy_class(**_strategy_kwargs(combined))
         else:
             strategy = strategy_class(symbol=cfg.symbol, **_strategy_kwargs(combined))
+        if isinstance(data_handler, StrictDailyPanel):
+            history = initial_history["warmup_history"]
+            assert isinstance(history, dict)
+            available = min(map(len, history.values()))
+            required = max(strategy._required_bars(), strategy.cov_lookback_days + 1)
+            if available < required:
+                exclusions.append(
+                    {
+                        "model": label,
+                        "params": params,
+                        "num_trades": 0,
+                        "turnover": 0.0,
+                        "reasons": [
+                            f"insufficient_prior_history:{available}<{required}"
+                        ],
+                    }
+                )
+                continue
         order_flow = OrderFlowDiagnostics() if cfg.order_flow_diagnostics else None
         portfolio = _build_portfolio(
             data_handler,
@@ -1187,10 +1301,17 @@ def _optimise_parameters(
         metrics = compute_metrics(
             portfolio.equity_curve,
             portfolio.total_turnover,
+            initial_equity=cfg.cash,
+            trades=portfolio.trades,
             hac_lags=cfg.metrics_hac_lags,
         )
 
         exclusion_reasons = _non_degenerate_reasons(portfolio, non_degenerate)
+        if isinstance(data_handler, StrictDailyPanel):
+            if not portfolio.trades:
+                exclusion_reasons.append("no_training_fills")
+            if not np.isfinite(metrics["sharpe_ratio"]) or not metrics["ann_vol"] > 0:
+                exclusion_reasons.append("undefined_training_score")
         if exclusion_reasons:
             diagnostic_reason = infer_non_degenerate_reason(order_flow_payload)
             exclusions.append(
@@ -1380,12 +1501,29 @@ def _summarise_walkforward(
     total_turnover: float,
     hac_lags: int | None = None,
     extra_metrics: Mapping[str, Any] | None = None,
+    *,
+    initial_equity: float,
+    trades: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     metrics = compute_metrics(
         equity_records,
         total_turnover,
+        initial_equity=initial_equity if equity_records else None,
+        trades=trades,
         hac_lags=hac_lags,
     )
+    # A stitched index has neither a benchmark nor one sampling law. Don't
+    # ship zero placeholders as estimates or attach a pooled confidence test.
+    for field in (
+        "alpha",
+        "beta",
+        "information_ratio",
+        "sharpe_ratio_ci_low",
+        "sharpe_ratio_ci_high",
+        "sharpe_ratio_tstat",
+        "sharpe_ratio_se",
+    ):
+        metrics.pop(field, None)
     metrics_copy = dict(metrics)
     df = cast(pd.DataFrame, metrics_copy.pop("equity_df"))
     if extra_metrics:
@@ -1491,6 +1629,8 @@ def _build_grid_payload(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "sharpe_ratio": float(metrics.get("sharpe_ratio", 0.0) or 0.0),
                 "cagr": float(metrics.get("cagr", 0.0) or 0.0),
                 "ann_vol": float(metrics.get("ann_vol", 0.0) or 0.0),
+                "num_trades": int(metrics.get("num_trades", 0)),
+                "observations": len(returns),
             }
         )
     return payload
@@ -1506,6 +1646,8 @@ def _grid_summary_from_payload(payload: List[Dict[str, Any]]) -> List[Dict[str, 
                 "sharpe_ratio": entry.get("sharpe_ratio", 0.0),
                 "cagr": entry.get("cagr", 0.0),
                 "ann_vol": entry.get("ann_vol", 0.0),
+                "num_trades": entry.get("num_trades", 0),
+                "observations": entry.get("observations", 0),
             }
         )
     return summary
@@ -1515,8 +1657,8 @@ def _aggregate_selection_summary(
     grid_summaries: Sequence[List[Dict[str, Any]]],
 ) -> List[Dict[str, Any]]:
     aggregated: Dict[str, Dict[str, Any]] = {}
-    for fold_index, summary in enumerate(grid_summaries):
-        for entry in summary:
+    for fold_index, rows in enumerate(grid_summaries):
+        for entry in rows:
             model = entry.get("model") or _format_param_label(entry.get("params", {}))
             params = dict(entry.get("params") or {})
             sharpe = float(entry.get("sharpe_ratio", 0.0) or 0.0)
@@ -1553,12 +1695,14 @@ def _aggregate_selection_summary(
                 "mean_cagr": float(np.mean(cagr_vals)) if cagr_vals else 0.0,
                 "mean_ann_vol": float(np.mean(ann_vol_vals)) if ann_vol_vals else 0.0,
                 "num_folds": int(len(sharpe_vals)),
+                "eligible": record["folds"] == list(range(len(grid_summaries))),
                 "folds": record.get("folds") or [],
             }
         )
 
     summary.sort(
         key=lambda item: (
+            not item["eligible"],
             -float(item.get("mean_sharpe", float("-inf"))),
             -int(item.get("num_folds", 0)),
             str(item.get("model") or ""),
@@ -1661,7 +1805,9 @@ def bootstrap_reality_check(
     if not np.isfinite(best_sharpe):
         return None
 
-    method_lower = method.lower()
+    if method.lower() not in {"stationary", "circular", "iid"}:
+        raise ValueError("Unsupported bootstrap method.")
+    method_lower = cast(Literal["stationary", "circular", "iid"], method.lower())
     use_iid = method_lower == "iid"
     if use_iid:
         warnings.warn(
@@ -1702,7 +1848,7 @@ def bootstrap_reality_check(
         candidate_names=candidate_names,
         seed=seed,
         num_bootstrap=max(1, n_bootstrap),
-        method=method_lower,  # type: ignore[arg-type]
+        method=method_lower,
         block_length=block_len,
     )
     return {
@@ -1725,6 +1871,11 @@ def bootstrap_reality_check(
 
 def _strategy_params(strategy_cfg) -> Dict[str, Any]:
     params = dict(strategy_cfg.params)
+    if strategy_cfg.name == "FlagshipMomentumStrategy":
+        if strategy_cfg.allocator:
+            params.setdefault("allocator", strategy_cfg.allocator)
+        if strategy_cfg.allocator_params:
+            params.setdefault("allocator_kwargs", dict(strategy_cfg.allocator_params))
     if getattr(strategy_cfg, "lookback", None) is not None:
         params.setdefault("lookback", strategy_cfg.lookback)
     if getattr(strategy_cfg, "z", None) is not None:

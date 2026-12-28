@@ -1,63 +1,76 @@
-# Microalpha
+# What did a smaller drawdown cost?
 
-On Thursday a model asks for 77% market exposure. On Friday the ledger
-says 141%. A checksum can tell you that the file survived a download.
-To find the trading error, you need Thursday’s decision.
+From January 2017 to September 2025, the US market lost **34.22%**
+in its worst decline. A rule that adjusted market exposure each day
+lost **15.31%** in its own worst decline. Over the whole period, the rule
+returned 11.77% a year after modeled trading costs. The market returned
+15.14%.
 
-[Try all 16 edits](assets/replay.html) ·
-[Read the ledger](market-case.md) ·
-[Explore the drawdowns](https://mateobodon.com/work/microalpha)
+That comparison leaves out a simpler choice. What if the investor had
+just kept more money in cash?
 
-## Try the checks
+| Portfolio | Worst drawdown | Annual compound return |
+| --- | ---: | ---: |
+| Volatility target | −15.31% | 11.77% |
+| US market | −34.22% | 15.14% |
+| Fixed 62.5% in the market | −22.38% | 10.67% |
 
-Start with a new Python environment. This example uses a POSIX shell
-and Python 3.12. The source supports 3.10–3.13. The namesake package on PyPI is an unrelated third-party project.
+The rule used the previous 21 sessions to target 10% annual volatility.
+The fixed portfolio aimed for the same target using 2010–16 data.
+Against that simpler choice, daily adjustments reduced the worst
+loss by **7.07 percentage points** and added **1.10 points** to annualized
+return. Neither benchmark paid trading costs in the simulation.
+
+The comparison covers 2,198 sessions. The study identifies the Kenneth
+R. French Data Library as the source of the daily US factor returns.
+
+[How the rule worked and what it cost](market-case.md)
+
+## Did changing exposure improve Sharpe?
+
+After subtracting the daily cash return, the rule had an annualized
+Sharpe ratio of 0.8275. Each benchmark scored 0.7058. The estimated gap of +0.122 has a
+paired 95% interval of **−0.240 to +0.478** when resampled blocks
+average 15 sessions. This history leaves room for either an advantage
+or a disadvantage.
+
+The July 2026 report used the mean and volatility of total returns.
+[Why subtracting cash matters](market-case.md#why-both-benchmarks-have-the-same-sharpe)
+explains why its fixed portfolio looked better than the market by
+that measure. A [separate test across four lookbacks](reproducibility.md#two-different-questions)
+found little evidence of a mean return advantage over fixed exposure
+(`p = 0.4665`).
+
+## Check the arithmetic
+
+The market's worst loss left 65.78% of peak wealth. Recovering the
+missing 34.22% required a gain of roughly 52.02% on that smaller base.
+The target needed about 18.08% to recover from its own worst decline.
+[Check the numbers](reproducibility.md#with-the-displayed-results-alone)
+without downloading data. The calculation says nothing about how long
+recovery took.
+
+## Install the verifier
+
+The study was released on 15 July 2026. This later revision can replay
+its accounts and recompute Sharpe over cash. Use a POSIX shell with Git
+and Python 3.12. Start in a fresh directory. The namesake package on PyPI is an unrelated third-party project.
 
 ```bash
 git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
-git sparse-checkout set src scripts docs/assets/market_case docs/assets/audit_lab configs data/sample
-git checkout --detach a6a0789eef0934224e96035e171ef1a9696f2361
+git sparse-checkout set --no-cone '/src/' '/pyproject.toml' '/LICENSE'
+git checkout --detach 89a31f7ce2705893d5be9ab5c5fa48c9eb417af5
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
-python -m microalpha replay-test
-python -m microalpha verify docs/assets/market_case --require-market
+python -m microalpha verify --help
 ```
 
-The first command after installation makes a synthetic report, changes
-one entry at a time and updates its checksum. The original validator
-accepts all 16 edits. The replay catches every one. The second command
-reads an existing market report. See the [reproduction guide](reproducibility.md)
-to go from published rows to the original resampling experiment.
+The last command should list `--require-market`, `--input` and
+`--resample-seed`. It checks the installation. The [reproduction
+guide](reproducibility.md) covers a local report and an optional
+matching input file. Use only files you have permission to process.
 
-## What did taking less risk cost?
-
-Over 2,198 sessions ending in September 2025, the volatility target reduced
-the worst drawdown from 34.2% to 15.3%. It earned 11.8% annualized, below
-the market’s 15.1%. Against cash, its Sharpe was 0.83. Both benchmarks
-scored 0.71. The difference is small relative to its uncertainty.
-
-[![Paired differences in excess Sharpe. All three intervals cross zero.](assets/replay_intervals.svg)](assets/replay_intervals.svg)
-
-The [market study](market-case.md) uses a fixed rule and a separate
-annual summary. A [second test](market-case.md#how-many-draws-beat-the-strategy)
-replays the comparison across four lookbacks. Neither establishes alpha.
-
-## Choose an experiment
-
-| If you want to… | Start with… |
-| --- | --- |
-| Find a mistake in a ledger | [Recorded trials](assets/replay.html) and [CLI examples](examples.md) |
-| See a model profit from data it could not have had | [Audit Lab](audit-lab.md) |
-| Trace an order through the simulator | [Architecture](architecture.md) and [timing checks](leakage-safety.md) |
-| Call the verifier from a program | [Python API](api.md) |
-| Understand what a pass means | [Reproducibility](reproducibility.md) and [limitations](limitations.md) |
-
-**Keep the older rolling examples out of performance comparisons.**
-The [boundary diagnostic](examples.md#inspect-fold-boundaries) shows a
-cash restart that looked like a daily gain. The [research record](portfolio_evidence_2026-07-11.md)
-also preserves an earlier campaign in which six hypotheses failed their
-promotion tests and the confirmation period remained sealed.
-
-OpenAI Codex implemented and tested the replay and prepared this guide.
+The [limits of the comparison](limitations.md) include the assumed timing
+of the source data, costs and prices. The study is retrospective.

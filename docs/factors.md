@@ -1,25 +1,16 @@
-# Factor Regression Example
+# Which return did the comparison use?
 
-Microalpha ships a tiny, fully offline Fama–French three-factor sample under
-`data/factors/ff3_sample.csv`. The file contains weekly observations for
-`Mkt_RF`, `SMB`, `HML`, and the risk-free rate expressed in decimal form. You
-can run a quick factor attribution against any Microalpha artifact with the
-utility script `reports/factors_ff.py`:
+The [market study](market-case.md#why-both-benchmarks-have-the-same-sharpe)
+subtracts the same daily cash return from every portfolio before
+calculating Sharpe. The original July 2026 ratio used total returns.
+A regression intercept answers a different question and cannot
+substitute for either measure.
 
-```bash
-python reports/factors_ff.py artifacts/sample_wfv/<RUN_ID> \
-  --factors data/factors/ff3_sample.csv \
-  --allow-resample \
-  --output reports/summaries/factors_sample.md
-```
+For a separate factor regression, align dates and units before
+estimating exposures. Compound each return series to a common period
+before subtracting cash. Forward-filling a missing return would repeat
+an observation. Document the sample, benchmark, factor set and
+uncertainty estimator with any intercept.
 
-The script performs an ordinary-least-squares regression of excess portfolio
-returns on the factor panel, estimating Newey–West HAC standard errors (default
-lag = 5). When factor and return frequencies differ, returns are explicitly
-resampled to the factor frequency using compounded returns (no forward-fill).
-Microalpha’s reporting pipeline automatically incorporates the table into
-`reports/summaries/flagship_mom_wfv.md` when the factor CSV is present, so the
-published walk-forward summary highlights factor loadings and alpha quality.
-
-Because the sample datasets are bundled, no external downloads or API keys are
-required—ideal for CI environments and reproducible research notes.
+Use only authorized local inputs and keep the [data handling guidance](wrds.md)
+with the analysis.

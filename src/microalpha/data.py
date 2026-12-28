@@ -4,7 +4,7 @@ from __future__ import annotations
 import heapq
 import numbers
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Sequence, cast
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -87,7 +87,7 @@ class CsvDataHandler(DataHandler):
             except KeyError:
                 return None
 
-        idx = self.data.index.searchsorted(ts, side="right") - 1
+        idx = int(self.data.index.searchsorted(ts, side="right")) - 1
         if idx < 0:
             return None
         close_value = cast(float, self.data.iloc[idx]["close"])
@@ -269,13 +269,13 @@ class MultiCsvDataHandler(DataHandler):
     def _lookup_price(self, df: pd.DataFrame, ts: pd.Timestamp) -> Optional[float]:
         if self.mode == "exact":
             try:
-                return cast(float, df.loc[ts, "close"])  # type: ignore[index]
+                return cast(float, df.loc[ts, "close"])
             except KeyError:
                 return None
-        idx = df.index.searchsorted(ts, side="right") - 1
+        idx = int(df.index.searchsorted(ts, side="right")) - 1
         if idx < 0:
             return None
-        return cast(float, df.iloc[idx]["close"])  # type: ignore[index]
+        return cast(float, df.iloc[idx]["close"])
 
     # --- Extensions for sizing/execution models ---
     def get_recent_prices(
@@ -299,7 +299,7 @@ class MultiCsvDataHandler(DataHandler):
         if "volume" not in df.columns:
             return None
         try:
-            value = df.loc[ts, "volume"]  # type: ignore[index]
+            value = df.loc[ts, "volume"]
             if isinstance(value, pd.Series):
                 if value.empty:
                     return None
@@ -309,6 +309,99 @@ class MultiCsvDataHandler(DataHandler):
             return None
         except KeyError:
             return None
+
+
+def daily_panel_symbols(symbols: Iterable[str]) -> List[str]:
+    if isinstance(symbols, str):
+        raise ValueError("Declare daily panel symbols as a collection.")
+    names = []
+    for name in symbols:
+        if not isinstance(name, str) or "/" in name or "\\" in name:
+            raise ValueError("Invalid daily symbol label.")
+        names.append(name.strip().upper())
+    if not names or not all(names) or len(set(names)) != len(names):
+        raise ValueError("Declare a nonempty panel of unique symbols.")
+    return sorted(names)
+
+
+class StrictDailyPanel(MultiCsvDataHandler):
+    """Fixed, balanced panel of positive closes at naive UTC-midnight labels.
+
+    Never construct symbols from future universe membership. Validate the
+    common calendar once, before any selection, warmup or test slicing.
+    """
+
+    def __init__(self, csv_dir: Path, symbols: Sequence[str]):
+        super().__init__(csv_dir, daily_panel_symbols(symbols), mode="exact")
+        calendar: pd.DatetimeIndex | None = None
+        for name, frame in self.full_frames.items():
+            if frame is None:
+                raise ValueError(f"Empty daily panel file for {name}.")
+            dates = frame.index
+            if (
+                not isinstance(dates, pd.DatetimeIndex)
+                or dates.tz is not None
+                or dates.hasnans
+                or not dates.is_normalized
+                or not dates.is_unique
+                or not dates.is_monotonic_increasing
+            ):
+                raise ValueError(f"Invalid daily panel dates for {name}.")
+            if calendar is not None and not dates.equals(calendar):
+                raise ValueError(f"Daily panel calendar mismatch for {name}.")
+            calendar = dates
+            close = frame["close"]
+            if not pd.api.types.is_numeric_dtype(close) or pd.api.types.is_bool_dtype(
+                close
+            ):
+                raise ValueError(f"Non-numeric daily closes for {name}.")
+            values = close.to_numpy(dtype=float)
+            if not np.isfinite(values).all() or (values <= 0).any():
+                raise ValueError(f"Invalid daily closes for {name}.")
+
+    def get_recent_prices(
+        self, symbol: str, end_timestamp: int, lookback: int
+    ) -> list[float]:
+        """Use the same available prehistory for sizing and ranking."""
+        frame = self.full_frames.get(symbol)
+        if frame is None or lookback <= 0:
+            return []
+        ts = pd.Timestamp(end_timestamp, unit="ns")
+        return frame.loc[:ts, "close"].tail(lookback).to_numpy(dtype=float).tolist()
+
+    def history_before(self, start: pd.Timestamp) -> dict[str, object]:
+        """Read only the fixed panel's observations strictly before a window."""
+        frame = self.full_frames[self.symbols[0]]
+        assert frame is not None
+        history, through = self.warmup(frame.index[0], start - pd.Timedelta(days=1))
+        return {"warmup_history": history, "warmup_through": through}
+
+    def require_coverage(self, start: pd.Timestamp, end: pd.Timestamp) -> None:
+        """No silent truncation. Intervening holidays follow the panel."""
+        frame = self.full_frames[self.symbols[0]]
+        assert frame is not None
+        if (
+            start < frame.index[0]
+            or end > frame.index[-1]
+            or frame.loc[start:end].empty
+        ):
+            raise ValueError(
+                "Requested dates extend beyond the observed daily panel or have no closes."
+            )
+
+    def warmup(
+        self, start_date: pd.Timestamp, end_date: pd.Timestamp
+    ) -> tuple[Dict[str, List[float]], int | None]:
+        """Return aligned histories and actual last close without changing the window."""
+        history: Dict[str, List[float]] = {}
+        last = None
+        for name, frame in self.full_frames.items():
+            assert frame is not None  # checked when loading the panel
+            closes = frame.loc[start_date:end_date, "close"]
+            history[name] = closes.to_numpy(dtype=float).tolist()
+            if not closes.empty:
+                last = int(closes.index[-1].value)
+        return history, last
 
 
 class _SymbolState:

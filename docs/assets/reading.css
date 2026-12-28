@@ -1,4 +1,4 @@
-/* Use the same paper, ink and type scale as the standalone ledger. */
+/* Keep the guide legible with system fonts and no remote font requests. */
 :root, [data-md-color-scheme="default"] {
   --md-text-font: system-ui;
   --md-code-font: ui-monospace;
@@ -41,10 +41,13 @@
 .md-typeset .md-typeset__scrollwrap { margin-inline: 0; }
 .md-typeset .md-typeset__table { padding-inline: 0; width: 100%; }
 .md-typeset table:not([class]) {
+  display: table;
   width: 100%;
   background: #fffffc;
   font-size: .86em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .md-typeset table:not([class]) th {
   min-width: 0;
@@ -52,8 +55,12 @@
   font-weight: 620;
 }
 .md-typeset table:not([class]) :is(th, td) { padding: .75em .88em; }
+.md-typeset table:not([class]) td[style*="right"] { white-space: nowrap; }
+.md-typeset table:not([class]) code { overflow-wrap: anywhere; }
 .md-typeset code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
 .md-typeset pre { margin-inline: 0; }
+.md-typeset .md-code__button { color: #496660; }
+.md-typeset .md-code__button:is(:hover, :focus-visible) { color: #993918; }
 .md-typeset pre > code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -65,4 +72,10 @@
   .md-typeset table:not([class]) { font-size: .8em; }
   .md-typeset table:not([class]) :is(th, td) { padding: .65em .45em; }
   .md-typeset pre > code { font-size: .79em; }
+}
+
+@media (max-width: 25em) {
+  .md-typeset table:not([class]) :is(th, td) { padding: .64em .34em; }
+  .md-typeset table:not([class]) { font-size: .78em; }
+  .md-typeset h1 { font-size: 2.1em; }
 }

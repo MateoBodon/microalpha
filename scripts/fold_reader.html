@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>What counts as a return? · Microalpha</title>
+<style>
+:root {
+  --ink:#122f2f; --teal:#006b63; --clay:#a43c1c; --rule:#c4d1cb;
+  --paper:#faf9f4; --muted:#465f5a; --white:#fffffc; --mint:#e1eee9;
+  --violet:#5c4189; --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; padding:0 5vw; color:var(--ink); background:var(--paper); font:16px/1.52 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main {max-width:1060px; margin:auto}
+h1,h2,h3,p,figure,dl,dd,ol {margin:0}
+p {max-width:70ch}
+h1,h2,h3,.lede,.big {font:normal 2rem/1.1 Georgia,serif; letter-spacing:-.035em; text-wrap:balance}
+h1 {font-size:clamp(2.7rem,5.7vw,4.8rem); margin:1.1rem 0 .75rem; line-height:1.03; letter-spacing:-.05em}
+h2 {font-size:clamp(1.92rem,3.55vw,2.9rem); margin:.45rem 0 .8rem}
+h3 {font-size:clamp(1.52rem,2.4vw,2rem)}
+.lede {font-size:clamp(1.16rem,1.8vw,1.4rem); line-height:1.47; max-width:762px; letter-spacing:0; margin-bottom:1.8rem; text-wrap:pretty}
+.big {font-size:clamp(2.2rem,4.2vw,3.2rem)}
+.small,.overline,label,dt {font:600 .74rem/1.45 var(--mono); letter-spacing:.06em; text-transform:uppercase}
+.small,dt {color:var(--muted)}
+.overline {color:var(--teal)}
+a {color:var(--teal); text-underline-offset:3px}
+.top,footer,.bar,.cluster,.switch,.legend,.pair,.ticket,.scrub {display:flex; align-items:center; justify-content:space-between; gap:.85rem}
+.top {border-top:3px solid var(--ink); padding:.8rem 0; margin-top:1.4rem; align-items:baseline}
+.top a {font-size:.92rem}
+button,select {font:inherit; font-weight:550; cursor:pointer; color:var(--ink); background:var(--white); border:1px solid #99b0a8; border-radius:5px; min-height:44px; min-width:44px; padding:.5rem .9rem}
+button {font-size:.95rem}
+select {min-width:0; max-width:100%; font-size:1rem}
+button:hover,select:hover {background-color:var(--mint)}
+button[aria-pressed="true"] {color:var(--white); background:var(--ink); border-color:var(--ink)}
+button:disabled {color:#8a9992; background:none; border-color:#cad4cf; cursor:default}
+:is(a,button,select,input,summary):focus-visible {outline:3px solid #905715; outline-offset:4px}
+.bar {border-block:1px solid var(--rule); padding:.95rem 0; flex-wrap:wrap}
+.cluster {justify-content:flex-start}
+.switch {gap:.35rem}
+.step {font-size:1.18rem; padding:.25rem .73rem}
+.grid {display:grid; grid-template-columns:minmax(0,1.9fr) minmax(288px,1fr); gap:3.6%; margin-top:1.5rem; align-items:start}
+.ledger {border-left:1px solid var(--rule); padding-left:10%; min-width:0}
+.pair {align-items:start; margin-bottom:1.35rem; gap:.6rem}
+.pair span {display:block}
+.pair .big {margin-top:.22rem}
+.red {color:var(--clay)}
+.green {color:var(--teal)}
+.purple {color:var(--violet)}
+svg {display:block; width:100%; height:260px; background:var(--white); border-block:1px solid var(--rule); font:12px system-ui,sans-serif; color:var(--muted)}
+svg text {fill:currentColor}
+svg path,svg line {vector-effect:non-scaling-stroke}
+#curve {cursor:crosshair}
+.legend {justify-content:flex-start; flex-wrap:wrap; gap:.42rem 1.15rem; font-size:.89rem; margin:.76rem 0 .56rem}
+.key {display:inline-flex; align-items:center; gap:.45rem; font-weight:600}
+.key:before {content:""; display:block; width:1.55rem; border-top:3px solid currentColor}
+.dash:before {border-top-style:dashed}
+.dot:before {border-top-style:dotted}
+.caption {font-size:.9rem; color:var(--muted); line-height:1.5}
+.ledger h3 {margin:.4rem 0 .8rem}
+.ticket {border-top:1px solid var(--rule); padding:.83rem 0; flex-wrap:wrap; align-items:baseline; gap:.25rem .85rem}
+.ticket dt {text-transform:none; letter-spacing:0; font:inherit; font-size:.93rem}
+.ticket dd {font-weight:600}
+.answer {margin:.75rem 0; font:1.14rem/1.48 Georgia,serif}
+.identity {background:var(--mint); padding:.9rem 1rem; border-left:3px solid var(--teal)}
+.identity span {display:block; font:600 1rem/1.55 var(--mono)}
+.identity .small {font-size:.72rem; line-height:1.45; margin-bottom:.24rem}
+.chapter {margin-top:2.75rem; border-top:2px solid var(--ink); padding-top:1.15rem}
+.twocol {display:grid; grid-template-columns:1fr 1.12fr; gap:5%; align-items:start}
+table {border-collapse:collapse; width:100%; font-size:.93rem}
+td,th {border-bottom:1px solid var(--rule); padding:.54rem .32rem; text-align:right; white-space:nowrap}
+th:first-child {text-align:left; padding-left:0}
+td:last-child,th:last-child {padding-right:0; color:var(--teal); font-weight:650}
+thead th {color:var(--muted); font-weight:550; font-size:.86rem; border-color:var(--ink)}
+tbody th {font-weight:450}
+tbody tr:hover,tbody tr.active {background-color:var(--mint)}
+tbody tr.active th {box-shadow:inset 3px 0 var(--teal); padding-left:.48rem}
+.note {margin:.85rem 0 0; font-size:.95rem}
+.paths {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:1.55rem 0; border-top:1px solid var(--rule)}
+.paths article {padding:1rem 8% 0 0}
+.paths article+article {padding-left:8%; border-left:1px solid var(--rule)}
+.paths article:last-child {padding-right:0}
+.paths .big {display:block; margin:.39rem 0 .65rem}
+.paths p {font-size:.96rem; line-height:1.55}
+.paths .key {font-size:.96rem}
+.chartbar {margin-bottom:.7rem; border-bottom:0; padding-bottom:.1rem}
+.scrub {padding:.6rem 0 .8rem; gap:1rem}
+input[type=range] {margin:0; flex:1; min-width:0; height:40px; accent-color:var(--teal); cursor:ew-resize}
+output {font:600 .95rem/1.4 var(--mono)}
+.numbers {display:flex; gap:.5rem 1.6rem; flex-wrap:wrap; align-items:center; font-size:.94rem}
+.numbers b {font-weight:650}
+.costs {display:grid; grid-template-columns:1fr 1fr; gap:4%; padding-top:1rem; font-size:.94rem}
+.timeline {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:1.8rem 0 0}
+.timeline li {position:relative; border-top:1px solid #76958c; padding:1.15rem .8rem 0 0}
+.timeline li:before {content:""; width:.75rem; height:.75rem; display:block; border-radius:50%; background:var(--teal); position:absolute; top:-.45rem; left:0; box-shadow:0 0 0 4px var(--paper)}
+.timeline li:first-child:before {background:var(--clay)}
+.timeline li:last-child {padding-right:0}
+.timeline span {display:block}
+.timeline .value {font:normal clamp(1.2rem,2.1vw,1.62rem)/1.3 Georgia,serif; margin:.2rem 0}
+.snapshot {display:flex; align-items:baseline; gap:.75rem 1.6rem; margin:1rem 0 0; flex-wrap:wrap}
+.snapshot label {color:var(--muted)}
+.snapshot select {min-width:13.5rem}
+footer {margin:2.8rem 0 1.7rem; padding-top:1rem; border-top:1px solid var(--rule); font-size:.9rem; color:var(--muted); align-items:start}
+footer a {flex-shrink:0}
+.js {display:none}
+.ready .js {display:block}
+.ready .bar.js,.ready .snapshot.js {display:flex}
+.ready .timeline.js,.ready .grid.js {display:grid}
+@media(max-width:830px) {
+  .grid,.twocol {grid-template-columns:minmax(0,1fr); gap:1.35rem}
+  .ledger {padding-left:0; border-left:0; border-top:1px solid var(--rule); padding-top:1.3rem}
+  .paths article {padding-right:5%}
+  .paths article+article {padding-left:5%}
+  .timeline .value {font-size:1.14rem}
+  .timeline .caption {font-size:.83rem}
+  .paths .key {font-size:.89rem}
+  .cluster {gap:.5rem}
+  .bar {gap:.65rem}
+  .pair {margin-bottom:1rem}
+}
+@media(max-width:650px) {
+  body {padding:0 4.8vw}
+  .top {gap:.45rem; flex-wrap:wrap; padding:.55rem 0; margin-top:1rem}
+  .top a {font-size:.84rem}
+  h1 {margin-top:.9rem}
+  .lede {margin-bottom:1.3rem}
+  .bar {padding-top:.8rem; padding-bottom:.8rem}
+  .cluster {flex-wrap:wrap; width:100%}
+  .cluster label {width:100%}
+  .cluster select {flex:1}
+  .bar>.switch {width:100%}
+  .bar>.switch button {flex:1; padding:.45rem; font-size:.92rem}
+  .pair .small {font-size:.68rem; letter-spacing:.025em}
+  .pair .big {font-size:2.25rem}
+  .grid {margin-top:1rem}
+  .chapter {margin-top:2rem}
+  .paths,.costs {grid-template-columns:1fr}
+  .paths article,.paths article+article {padding:1rem 0; border-left:0; border-bottom:1px solid var(--rule)}
+  .paths .key {font-size:.95rem}
+  .paths .big {font-size:1.9rem; float:right; margin:-.25rem 0 .15rem .5rem}
+  .paths p {margin-top:.62rem; clear:both}
+  .paths {margin-bottom:1rem}
+  .chartbar {border:0; padding-top:0}
+  svg {height:228px}
+  .scrub {flex-wrap:wrap; gap:.1rem .7rem}
+  .scrub output {font-size:.88rem}
+  .numbers {display:grid; grid-template-columns:1fr auto; gap:.35rem .65rem}
+  .numbers b {display:contents}
+  .numbers span:last-child {text-align:right}
+  .costs {gap:.7rem}
+  .timeline {grid-template-columns:1fr; padding:1.5rem 0 0 .45rem}
+  .timeline li {border-top:0; border-left:1px solid #76958c; padding:.1rem 0 1.05rem 1.35rem}
+  .timeline li:before {left:-.42rem; top:.25rem}
+  .timeline li:last-child {border-color:transparent; padding-bottom:0}
+  .timeline .value {font-size:1.36rem}
+  .timeline .caption {font-size:.9rem}
+  .snapshot {display:grid; gap:.3rem}
+  .snapshot select {width:100%}
+  table {font-size:clamp(.78rem,3.55vw,.94rem)}
+  td,th {padding:.54rem .17rem}
+  thead th {font-size:.78rem}
+  footer {flex-wrap:wrap}
+}
+@media(max-width:355px) {
+  table,thead th {font-size:.71rem}
+  .ticket {font-size:.92rem}
+  .step {padding:.25rem .55rem}
+  .paths .key:before {width:1rem}
+  .paths .key {font-size:.85rem}
+  .top .small {font-size:.69rem}
+}
+@media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto}}
+@media print {
+  body {background:white; font-size:10.8pt; padding:0}
+  .top,.bar,.scrub,.snapshot,footer a,.ready .bar.js,.ready .snapshot.js {display:none}
+  .chapter {break-inside:avoid; margin-top:1.5rem}
+  .ledger {break-inside:avoid}
+  svg {height:181px}
+  a {color:inherit}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header class="top">
+  <span class="small">Microalpha &nbsp;/&nbsp; Synthetic example</span>
+  <a href="https://github.com/MateoBodon/microalpha/blob/main/docs/rolling-accounts.md">Method and code ↗</a>
+</header>
+<h1>What counts as a return?</h1>
+<p class="lede">On Thursday, 12 November 2020, a simulated account closed at {{balance}}. On Friday a new one opened with $1,000,000. Comparing the two balances gives {{jump}}. The new account earned nothing that day.</p>
+
+<noscript><p>The linked index held at {{date_index}} through that change of accounts. The table and the execution comparison below include every test. Turn on JavaScript to inspect individual dates.</p></noscript>
+<div class="bar js">
+  <div class="cluster">
+    <label for="boundary">New account</label>
+    <select id="boundary"></select>
+    <div class="switch">
+      <button class="step" id="back" aria-label="Previous account change">←</button>
+      <button class="step" id="next" aria-label="Next account change">→</button>
+    </div>
+  </div>
+  <div class="switch" role="group" aria-label="Chart range">
+    <button id="zoom" aria-pressed="true">Two accounts</button>
+    <button id="all" aria-pressed="false">All seven</button>
+  </div>
+</div>
+<section class="grid js" aria-label="Return at the change of accounts">
+  <figure>
+    <div class="pair" aria-live="polite">
+      <div><span class="small">Apparent change</span><span id="jump" class="big red"></span></div>
+      <div><span class="small">Return earned</span><span id="earned" class="big green"></span></div>
+    </div>
+    <svg id="reset" role="img" aria-label="Separate account balances and linked index values"></svg>
+    <figcaption>
+      <div class="legend"><span class="key red dash">Local balance</span><span class="key green">Linked return index</span></div>
+      <p class="caption">A balance of $1 million is plotted at 100. The shaded band marks the selected change of accounts. Each step is one weekday.</p>
+    </figcaption>
+  </figure>
+  <aside class="ledger">
+    <span class="overline" id="which"></span>
+    <h3 id="when"></h3>
+    <dl>
+      <div class="ticket"><dt>Previous close</dt><dd id="prior"></dd></div>
+      <div class="ticket"><dt>Fresh cash</dt><dd>$1,000,000.00</dd></div>
+      <div class="ticket"><dt>First close</dt><dd id="first"></dd></div>
+    </dl>
+    <p class="answer" id="difference"></p>
+    <div class="identity"><span class="small">Index across the reset</span><span id="math"></span></div>
+    <p class="caption note">Divide the first close by the cash that opened this account. Multiply that factor by the previous index value.</p>
+  </aside>
+</section>
+
+<section class="chapter twocol">
+  <div>
+    <span class="overline">The seven tests</span>
+    <h2>Keep the gains and losses.</h2>
+    <p>Each test starts in cash and runs for 45 weekdays. It ends with a valuation of any shares still held. The new account has a new deposit and no shares.</p>
+    <p class="note">Only the returns cross that boundary. An index that starts at 100 finishes at <strong>{{result}}</strong>. The simulation skips closing trades and the cost of moving into the next portfolio.</p>
+    <p class="caption note">The simulated prices include weekdays when an exchange would be closed.</p>
+  </div>
+  <div>
+    <table aria-label="Separate account closing balances and linked index">
+      <thead><tr><th scope="col">Last day</th><th scope="col">Balance</th><th scope="col">Return</th><th scope="col">Index</th></tr></thead>
+      <tbody id="accounts">
+{{table}}
+      </tbody>
+    </table>
+    <p class="caption note js">The highlighted row ends just before the selected reset.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <span class="overline">Execution costs</span>
+  <h2>What if the same orders cost more?</h2>
+  <p>The original rule fills orders at the closing price or leaves them unfilled. To measure what that assumption costs, we first reprice the same trades. Then we rerun the entire experiment.</p>
+  <div class="paths">
+    <article>
+      <span class="key green">Original rule</span>
+      <strong class="big green">{{result}}</strong>
+      <p>The immediate-or-cancel model allows partial fills. It charges {{commission}} in commissions and {{borrow}} to borrow shares. Slippage is zero.</p>
+    </article>
+    <article>
+      <span class="key red dash">Same quantities</span>
+      <strong class="big red">{{fixed}}</strong>
+      <p>Apply the market-order cost model to the same 130 fills. Prices move against each trade. The extra charge totals {{repriced}}.</p>
+    </article>
+    <article>
+      <span class="key purple dot">Full rerun</span>
+      <strong class="big purple">{{market}}</strong>
+      <p>Use market orders in training and testing. The choices match the original run in all seven tests. Quantities change, and slippage totals {{impact}} across 130 fills.</p>
+    </article>
+  </div>
+  <div class="bar chartbar js">
+    <span class="small" id="units"></span>
+    <div class="switch" role="group" aria-label="Execution chart measure">
+      <button id="gap" aria-pressed="true">Difference</button>
+      <button id="level" aria-pressed="false">Index level</button>
+    </div>
+  </div>
+  <div class="js">
+    <svg id="curve" role="img" aria-label="Comparison of three simulated executions"></svg>
+    <div class="scrub">
+      <label for="day">Test date</label>
+      <input id="day" type="range" min="0" max="314" value="314">
+      <output id="dayLabel" for="day"></output>
+    </div>
+    <div class="numbers" aria-live="polite">
+      <b><span class="key green">Original rule</span> <span id="baseValue"></span></b>
+      <b><span class="key red dash">Same quantities</span> <span id="fixedValue"></span></b>
+      <b><span class="key purple dot">Full rerun</span> <span id="marketValue"></span></b>
+    </div>
+    <p class="caption note">Move along the chart or use the arrow keys on the date control. Different holdings sometimes put the full rerun briefly ahead.</p>
+  </div>
+  <div class="costs">
+    <p>The rerun paid {{rerun_commission}} in commissions and {{rerun_borrow}} to borrow shares. Its final gap reflects a different set of positions as well as different execution prices.</p>
+    <p>Dollar costs add across the seven local accounts. The index compounds percentage changes. All charges already enter the relevant returns, so subtracting them again would count them twice.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <span class="overline">The information available</span>
+  <h2>When could the strategy know?</h2>
+  <p>The example treats dated membership lists as available the next day. The signal uses earlier lists and prices. The decision close sets order size. Fills arrive on the next two weekdays.</p>
+  <div class="snapshot js">
+    <label for="decision">Inspect a decision</label>
+    <select id="decision"></select>
+  </div>
+  <ol class="timeline js" aria-live="polite">
+    <li><span class="small">Membership list</span><span id="snapshotDate" class="value red"></span><span class="caption" id="age"></span></li>
+    <li><span class="small">Price history</span><span id="asOf" class="value"></span><span class="caption">Last close in the signal</span></li>
+    <li><span class="small">Decision</span><span id="decisionDate" class="value"></span><span class="caption">Set share counts</span></li>
+    <li><span class="small">Execution</span><span id="fillDays" class="value"></span><span class="caption">Two scheduled slices</span></li>
+  </ol>
+  <p class="note">The last list in the example is dated 31 December 2020. Nine of the 14 decisions reuse it, as late as 1 September 2021. A real study would have to establish when each list became available and how long it remained useful.</p>
+</section>
+<footer>
+  <p>Microalpha · Codex built this accounting example from the six synthetic price series in the repository. All three paths are simulations. The historical market study is separate.</p>
+  <a href="#top">Back to top ↑</a>
+</footer>
+</main>
+<script>
+"use strict";
+const series = {{series}};
+const events = {{events}};
+const $ = id => document.getElementById(id);
+const put = (id, text) => $(id).textContent = text;
+const fmtDate = (date, options) => new Intl.DateTimeFormat("en-GB", {
+  month:"short",day:"numeric",year:"numeric",timeZone:"UTC",...options
+}).format(new Date(date+"T00:00:00Z"));
+const usd = amount => amount.toLocaleString("en-US", {style:"currency",currency:"USD"});
+const signed = (value,n=2) => (value>0 ? "+" : value<0 ? "−" : "") + Math.abs(value).toFixed(n);
+const pct = fraction => signed(100*fraction)+"%";
+const ink="#122f2f",green="#006b63",red="#a43c1c",purple="#5c4189";
+const changeDates = [45,90,135,180,225,270];
+let zoom=true, gaps=true;
+const dayControl=$("day"), boundary=$("boundary"), decision=$("decision");
+function option(select, label, value) {
+  const item=document.createElement("option");
+  item.textContent=label;
+  item.value=String(value);
+  select.add(item);
+}
+changeDates.forEach(i=>option(boundary,fmtDate(series[i][0]),i));
+events.forEach((m,i)=>option(decision,fmtDate(m[2]),i));
+boundary.value="90";
+decision.value="13";
+
+function element(parent,tag,attrs,content) {
+  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));
+  if (content!=null) node.textContent=content;
+  parent.append(node);
+  return node;
+}
+function chart(svg,start,end,marks,reference,cut) {
+  const width=svg.clientWidth, height=svg.clientHeight;
+  const left=width<370 ? 38 : 45, right=width-13, top=20, bottom=height-33;
+  const lower=marks[0], upper=marks[marks.length-1];
+  const x=i=>left+(i-start)*(right-left)/(end-start);
+  const y=v=>bottom-(bottom-top)*(v-lower)/(upper-lower);
+  svg.replaceChildren();
+  svg.setAttribute("viewBox","0 0 "+width+" "+height);
+  if (cut) {
+    element(svg,"rect",{x:x(cut-.5)-7,width:14,y:top,height:bottom-top,fill:"#ede7d7"});
+    changeDates.filter(i=>i>start && i<=end).forEach(i=>{
+      const v=x(i-.5);
+      element(svg,"line",{x1:v,x2:v,y1:top,y2:bottom,stroke:i===cut ? "#705d32":"#acbab6","stroke-dasharray":"3 4"});
+    });
+  }
+  marks.forEach(v=>{
+    element(svg,"line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:v===reference?"#9aaea8":"#e0e6e0"});
+    element(svg,"text",{x:left-8,y:y(v)+4,"text-anchor":"end"},Math.abs(v)<.00001?"0":String(v));
+  });
+  const count=width<455?3:width<700?4:7;
+  for(let j=0;j<count;j++){
+    const i=Math.round(start+j*(end-start)/(count-1));
+    const label=fmtDate(series[i][0],width<455?{year:"2-digit"}:{});
+    const anchor=j===0?"start":j===count-1?"end":"middle";
+    element(svg,"text",{x:x(i),y:bottom+22,"text-anchor":anchor},label);
+  }
+  function line(read,color,dash="") {
+    const path=[];
+    for(let i=start;i<=end;i++) path.push((i===start?"M":"L")+x(i).toFixed(2)+" "+y(read(i)).toFixed(2));
+    element(svg,"path",{d:path.join(" "),stroke:color,"stroke-width":2.35,
+      "stroke-linejoin":"round","stroke-linecap":"round","stroke-dasharray":dash,fill:"none"});
+  }
+  function point(i,value,color,shape) {
+    const cx=x(i),cy=y(value);
+    const border={fill:color,stroke:"#fff","stroke-width":1.4};
+    if(shape==="square") element(svg,"rect",{x:cx-4.4,y:cy-4.4,width:8.8,height:8.8,...border});
+    else if(shape==="diamond") element(svg,"path",{d:"M"+cx+" "+(cy-6)+"l6 6-6 6-6-6Z",...border});
+    else element(svg,"circle",{cx,cy,r:4.8,...border});
+  }
+  return {x,y,line,point,top,bottom,left,right};
+}
+
+function renderBoundary() {
+  const i=+boundary.value, f=i/45, a=series[i-1], b=series[i];
+  const from=fmtDate(a[0],{year:undefined}), to=fmtDate(b[0]);
+  const change=b[1]-a[1];
+  $("back").disabled=f===1;
+  $("next").disabled=f===6;
+  put("which","Accounts "+f+" → "+(f+1));
+  put("when",from+" → "+to);
+  put("jump",pct(b[1]/a[1]-1));
+  put("earned",pct(b[1]/1e6-1));
+  put("prior",usd(a[1]));
+  put("first",usd(b[1]));
+  put("difference","The new account has "+usd(Math.abs(change))+
+      (change>0?" more":" less") + " than the previous one held at the close. That difference comes entirely from the reset.");
+  put("math",a[2].toFixed(2)+" × "+(b[1]/1e6).toFixed(2)+" = "+b[2].toFixed(2));
+  Array.from($("accounts").rows).forEach((row,j)=>row.classList.toggle("active",j===f-1));
+  const svg=$("reset");
+  svg.setAttribute("aria-label","At "+to+", the local balance changes by "+pct(b[1]/a[1]-1)+
+    ". The linked index stays at "+b[2].toFixed(2)+".");
+  const scale=chart(svg,zoom?i-45:0,zoom?i+44:314,[85,90,95,100,105,110],100,i);
+  scale.line(t=>series[t][1]/1e4,red,"6 4");
+  scale.line(t=>series[t][2],green);
+  scale.point(i-1,a[1]/1e4,red,"square");
+  scale.point(i,b[1]/1e4,red,"square");
+  scale.point(i,b[2],green);
+}
+function renderCost() {
+  const svg=$("curve"),i=+dayControl.value;
+  const value=(t,k)=>series[t][k]-(gaps?series[t][2]:0);
+  put("units",gaps?"Change from the original, in index points":"Index, starting at 100");
+  const scale=chart(svg,0,314,gaps?[-.8,-.6,-.4,-.2,0,.2]:[85,90,95,100,105,110],gaps?0:100);
+  svg.dataset.start=scale.left;
+  svg.dataset.end=scale.right;
+  const x=scale.x(i);
+  element(svg,"line",{x1:x,x2:x,y1:scale.top,y2:scale.bottom,stroke:ink,"stroke-dasharray":"3 3"});
+  scale.line(t=>value(t,2),green);
+  scale.line(t=>value(t,3),red,"6 4");
+  scale.line(t=>value(t,4),purple,"1 4");
+  const label=fmtDate(series[i][0]);
+  put("dayLabel",label);
+  const parts=[label];
+  [2,3,4].forEach((k,j)=>{
+    scale.point(i,value(i,k),[green,red,purple][j],["round","square","diamond"][j]);
+    const text=gaps?signed(value(i,k),3)+" pt":value(i,k).toFixed(3);
+    put(["baseValue","fixedValue","marketValue"][j],text);
+    parts.push(["Original rule ","Same quantities ","Full rerun "][j]+text);
+  });
+  dayControl.setAttribute("aria-valuetext",parts.join(". "));
+  svg.setAttribute("aria-label",parts.join(". "));
+}
+function renderTiming() {
+  const [snap,through,d,a,b]=events[+decision.value];
+  put("snapshotDate",fmtDate(snap));
+  const age=Math.round((Date.parse(d)-Date.parse(snap))/86400000);
+  put("age",age+" day"+(age===1?"":"s")+" before the decision");
+  put("asOf",fmtDate(through));
+  put("decisionDate",fmtDate(d));
+  put("fillDays",Number(a.slice(-2))+" & "+fmtDate(b));
+}
+function pair(first,second,change) {
+  [first,second].forEach((id,i)=>$(id).addEventListener("click",()=>{
+    $(first).setAttribute("aria-pressed",String(i===0));
+    $(second).setAttribute("aria-pressed",String(i===1));
+    change(i===0);
+  }));
+}
+pair("zoom","all",on=>{zoom=on;renderBoundary()});
+pair("gap","level",on=>{gaps=on;renderCost()});
+boundary.onchange=renderBoundary;
+decision.onchange=renderTiming;
+$("back").onclick=()=>{boundary.selectedIndex-=1;renderBoundary()};
+$("next").onclick=()=>{boundary.selectedIndex+=1;renderBoundary()};
+dayControl.oninput=renderCost;
+function locate(e) {
+  const svg=$("curve");
+  const at=e.clientX-svg.getBoundingClientRect().left;
+  const t=(at-Number(svg.dataset.start))/(Number(svg.dataset.end)-Number(svg.dataset.start));
+  const day=Math.max(0,Math.min(314,Math.round(t*314)));
+  if(+dayControl.value!==day){dayControl.value=String(day);renderCost()}
+}
+$("curve").addEventListener("pointerdown",locate);
+$("curve").addEventListener("pointermove",e=>{if(e.buttons===1)locate(e)});
+document.documentElement.classList.add("ready");
+function draw(){renderBoundary();renderCost()}
+renderTiming();
+draw();
+let frame;
+window.addEventListener("resize",()=>{
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(draw);
+});
+window.addEventListener("beforeprint",draw);
+window.addEventListener("afterprint",draw);
+</script>
+</body>
+</html>

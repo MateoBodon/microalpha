@@ -2,6 +2,8 @@
 
 artifacts_dir: "artifacts/sample_wfv_holdout"
 
+input_kind: synthetic
+
 template:
   data_path: "data/sample/prices"
   meta_path: "data/sample/meta_sample.csv"
@@ -33,6 +35,8 @@ template:
     allocator_params:
       risk_model: "risk_parity"
     params:
+      strict_daily: true
+      symbols: [ALFA, BETA, DELT, EPSI, GAMM, ZETA]
       universe_path: "data/sample/universe_sample.csv"
       lookback_months: 6
       skip_months: 1
@@ -57,7 +61,7 @@ walkforward:
 
 holdout:
   start: "2021-07-01"
-  end: "2021-12-31"
+  end: "2021-11-24"
 
 grid:
   top_frac: [0.35, 0.45]

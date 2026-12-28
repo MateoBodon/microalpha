@@ -1,45 +1,32 @@
-# PROJECT.md
+# Microalpha
 
-## Project Profile
-- Name: microalpha
-- One-liner: Quant research evidence engine for real-data, chronology-safe, costed, walk-forward reports and adversarial correctness audits.
-- Type: quantitative engineering / research infrastructure
-- Risk tier: high
-- Primary languages: Python
-- External dependencies / services: WRDS/CRSP exports (optional), MkDocs (docs site)
+The [US market study](docs/market-case.md) compares three ways of
+taking market risk. The [reproduction guide](docs/reproducibility.md)
+distinguishes an arithmetic check, a replay of a complete report
+and a replay with the original input. A file hash alone cannot tell
+whether the financial calculations are correct.
 
-## Goals (what “done” looks like)
-- One-command real-data Market Risk Case plus deterministic Audit Lab evidence, each with schemas and a SHA-256 receipt.
-- Event-scheduled execution, point-in-time availability, explicit cost reconciliation, and benchmark-differential selection correction.
-- Clean-clone install, portable CLI/API, green cross-platform CI, and product-first docs.
-- Honest public case studies; a negative research result is preserved instead of tuned away.
+## What the code does
 
-## Non-goals (explicitly out of scope)
-- Live trading execution or brokerage integration.
-- Guaranteed alpha discovery or performance claims.
+- The market generator and verifier use daily US factor returns. The
+  published comparison is historical. Costs and data availability
+  depend on assumptions.
+- The separate event simulator processes prices, orders and fills.
+  Its [rolling accounts](docs/architecture.md) start each test with
+  fresh cash. A linked return must exclude that funding change.
+- The stock research covered a separate validation period. The
+  [July 2026 record](docs/portfolio_evidence_2026-07-11.md) explains
+  why no candidate advanced to its confirmation period.
 
-## Current state
-- What works: deterministic real-data Market Risk Case, Audit Lab, sample/public configs, WFV runs, reporting, verifier, docs, CLI/API, and tests.
-- Optional: licensed-data workflows require authorized local exports and never ship raw rows.
-- Historical research: six frozen mechanisms failed promotion gates; 2023–2025 remains sealed.
-- Biggest risks: incorrect source availability metadata, survivorship bias, uncalibrated simulation costs, and claims stronger than receipts.
+Use the [source installation](README.md#install-the-verifier) to
+check the market study. For simulator changes use the corresponding
+source revision and run the applicable tests. Keep constructed test
+cases separate from market evidence.
 
-## Quickstart (how to run)
-- `python -m venv .venv && source .venv/bin/activate && pip install .`
-- `python -m microalpha market-demo && python -m microalpha verify docs/assets/market_case`
-- `python -m microalpha audit-demo && python -m microalpha verify docs/assets/audit_lab`
-- Contributors: `pip install -e '.[dev]' && pytest -q`
+## Data and scope
 
-## Architecture (high-level)
-- Modules: `src/microalpha/` (engine, data, strategies, reporting, CLI).
-- Data flow: DataHandler -> Engine clock -> Strategy -> Portfolio -> ExecutionPlan -> Broker/materialized FillEvent -> Evidence receipt.
-- Key invariants: availability at decision time, no early fill mutation, exact cost reconciliation, isolated test/holdout windows, synchronous null-centered selection correction.
-
-## Constraints / preferences
-- Performance constraints: deterministic runs; prefer reproducible pipelines.
-- Safety constraints: leakage-safe evaluation; no raw WRDS data in repo.
-- Style constraints: `black`, `isort`, `ruff`.
-
-## Links
-- Docs: `README.md`, `docs/` (MkDocs site).
-- Issues: GitHub Issues (if enabled).
+Keep licensed exports and credentials outside the repository. The
+code license does not grant permission to share data. See the
+[handling notes](docs/wrds.md) before using local records.
+This research software has no brokerage connection. A retrospective
+comparison cannot establish a live trading advantage.

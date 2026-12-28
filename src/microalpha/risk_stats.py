@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from math import sqrt
+from math import sqrt, ulp
 from typing import Dict, Generator, Iterable, Literal, Optional
 
 import numpy as np
 import pandas as pd
 
-__all__ = ["sharpe_stats", "block_bootstrap"]
+__all__ = ["sharpe_stats", "block_bootstrap", "returns_are_flat"]
 
 
 def _as_series(returns: Iterable[float]) -> pd.Series:
@@ -40,6 +40,16 @@ def _newey_west_lrv(values: np.ndarray, max_lag: int) -> float:
     return lrv
 
 
+def returns_are_flat(values: np.ndarray) -> bool:
+    """Treat fewer than two observations or a range within rounding noise as flat."""
+    if values.size < 2:
+        return True
+    # Two rounded prices per return and up to two returns per active return.
+    # Do not invert dispersion within eight ulps of the gross return scale.
+    low, high = float(values.min()), float(values.max())
+    return high - low <= 8 * ulp(max(1.0, abs(low), abs(high)))
+
+
 def sharpe_stats(
     returns: pd.Series,
     rf: float = 0.0,
@@ -56,7 +66,7 @@ def sharpe_stats(
     rf_per_period = rf / periods
     excess = series.astype(float) - rf_per_period
     n = len(excess)
-    if n < 2:
+    if n < 2 or returns_are_flat(series.to_numpy()):
         return {"sharpe": 0.0, "se": 0.0, "tstat": 0.0, "ci_low": 0.0, "ci_high": 0.0}
 
     mean = float(excess.mean())
@@ -124,8 +134,8 @@ def block_bootstrap(
     if block_len <= 0:
         raise ValueError("block_len must be positive")
 
-    method = method.lower()
-    if method not in {"stationary", "circular"}:
+    normalized = method.lower()
+    if normalized not in {"stationary", "circular"}:
         raise ValueError("method must be 'stationary' or 'circular'")
 
     def stationary_bootstrap() -> Generator[np.ndarray, None, None]:
@@ -153,7 +163,7 @@ def block_bootstrap(
                 pos += block
             yield sample
 
-    if method == "stationary":
+    if normalized == "stationary":
         yield from stationary_bootstrap()
     else:
         yield from circular_bootstrap()

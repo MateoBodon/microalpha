@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence
@@ -10,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from ..allocators import budgeted_allocator
-from ..events import SignalEvent
+from ..data import daily_panel_symbols
+from ..events import MarketEvent, SignalEvent
 
 TRADING_DAYS_MONTH = 21
 
@@ -22,7 +24,11 @@ class SleeveSelection:
 
 
 class FlagshipMomentumStrategy:
-    """Cross-sectional momentum with sector normalisation and sleeve controls."""
+    """Momentum on complete, dated universe snapshots.
+
+    Each date describes the close of that UTC day. A snapshot first becomes
+    usable on a later day. The rebalance period end is a label, not a cutoff.
+    """
 
     def __init__(
         self,
@@ -42,11 +48,19 @@ class FlagshipMomentumStrategy:
         allocator: str = "budgeted_rp",
         allocator_kwargs: Mapping[str, float] | None = None,
         total_risk_budget: float = 1.0,
+        strict_daily: bool = False,
+        warmup_through: int | None = None,
     ) -> None:
         if not universe_path:
             raise ValueError("FlagshipMomentumStrategy expects a universe_path.")
 
-        self.symbols = [s.upper() for s in symbols]
+        self.strict_daily = strict_daily
+        self.rebalanced_at: int | None = None
+        self.symbols = (
+            daily_panel_symbols(symbols)
+            if strict_daily
+            else [s.upper() for s in symbols]
+        )
         self.symbol_set = set(self.symbols)
         self.lookback_months = int(max(1, lookback_months))
         self.skip_months = int(max(0, skip_months))
@@ -68,6 +82,23 @@ class FlagshipMomentumStrategy:
         }
         self.position_side: Dict[str, int] = {sym: 0 for sym in self.symbols}
         self.last_period: Optional[pd.Timestamp] = None
+        self._session: int | None = None
+        self._closes: Dict[str, float] = {}
+        self._previous = warmup_through
+        if strict_daily:
+            if warmup_history and set(warmup_history) != self.symbol_set:
+                raise ValueError("Daily warmup symbols do not match the panel.")
+            lengths = {len(values) for values in self.price_history.values()}
+            if len(lengths) != 1 or (0 in lengths) != (warmup_through is None):
+                raise ValueError(
+                    "Require aligned warmup with actual last close timestamp."
+                )
+            for values in self.price_history.values():
+                prices: np.ndarray = np.asarray(values, dtype=float)
+                if not np.isfinite(prices).all() or (prices <= 0).any():
+                    raise ValueError("Invalid warmup price.")
+            if warmup_through is not None:
+                self.last_period = self._daily_period(warmup_through)
         self.sector_map: Dict[str, str] = {}
 
         self.universe = self._load_universe(universe_path)
@@ -75,6 +106,28 @@ class FlagshipMomentumStrategy:
         self.max_history = (
             self.lookback_months + self.skip_months + 2
         ) * TRADING_DAYS_MONTH
+        if strict_daily:
+            if not np.isfinite(total_risk_budget) or total_risk_budget < 0:
+                raise ValueError(
+                    "The daily risk budget must be finite and nonnegative."
+                )
+            if self.allocator_kwargs.get("allow_short", False):
+                raise ValueError(
+                    "Daily long and short sleeves require nonnegative within-sleeve weights."
+                )
+            self.max_history = max(self.max_history, self.cov_lookback_days + 1)
+            model = str(self.allocator_kwargs.get("risk_model", self.allocator_name))
+            if model.lower() not in {
+                "risk_parity",
+                "rp",
+                "budgeted_rp",
+                "lw_min_var",
+                "ledoit_wolf",
+                "lw",
+                "equal",
+                "ew",
+            }:
+                raise ValueError("Unsupported allocator in the strict daily strategy.")
         self._filter_diagnostics: List[Dict[str, float | int | str]] = []
 
     # ------------------------------------------------------------------
@@ -131,46 +184,42 @@ class FlagshipMomentumStrategy:
 
     # ------------------------------------------------------------------
     def _load_universe(self, path: str) -> Dict[pd.Timestamp, pd.DataFrame]:
-        df = pd.read_csv(path)
+        df = pd.read_csv(path, dtype={"symbol": str, "date": str, "sector": str})
         if "symbol" not in df.columns or "date" not in df.columns:
             raise ValueError(
                 "Universe file must contain at least 'symbol' and 'date' columns."
             )
 
-        df["symbol"] = df["symbol"].astype(str).str.upper()
-        df["date"] = pd.to_datetime(df["date"])
-        df["rebalance"] = df["date"].dt.to_period("M").dt.to_timestamp("M")
+        df["symbol"] = df["symbol"].str.strip().str.upper()
+        df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%d")
+        if df[["date", "symbol"]].isna().any().any() or df["symbol"].eq("").any():
+            raise ValueError("Universe rows require a date and symbol.")
+        if df.duplicated(["date", "symbol"]).any():
+            raise ValueError("Duplicate symbol in a dated universe snapshot.")
         if "sector" not in df.columns:
             df["sector"] = "UNKNOWN"
         for column in ("adv_20", "adv_63", "adv_126", "market_cap_proxy"):
             if column not in df.columns:
                 df[column] = np.nan
-        df.set_index(["rebalance", "symbol"], inplace=True)
+        df = df.set_index("symbol")
 
         universe: Dict[pd.Timestamp, pd.DataFrame] = {}
-        for rebalance_date, group in df.groupby(level=0):
-            rebalance_ts = pd.Timestamp(rebalance_date)
-            snapshot = group.droplevel(0).copy()
+        for date, group in df.groupby("date"):
+            snapshot = group.sort_index() if self.strict_daily else group.copy()
             snapshot["sector"] = snapshot["sector"].fillna("UNKNOWN")
             snapshot["adv_20"] = snapshot["adv_20"].fillna(0.0)
             snapshot["close"] = snapshot.get("close", pd.Series(dtype=float)).fillna(
                 0.0
             )
-            universe[rebalance_ts] = snapshot
-        latest_sector = (
-            df.reset_index()
-            .sort_values("rebalance")
-            .drop_duplicates("symbol", keep="last")
-            .set_index("symbol")
-        )
-        self.sector_map = {
-            sym: str(row.get("sector", "UNKNOWN"))
-            for sym, row in latest_sector.iterrows()
-        }
+            if not isinstance(date, pd.Timestamp):
+                raise ValueError("Expected a dated universe snapshot.")
+            universe[date] = snapshot
         return universe
 
     # ------------------------------------------------------------------
     def on_market(self, event) -> List[SignalEvent]:
+        if self.strict_daily:
+            return self._on_daily(event)
         if event.symbol not in self.symbol_set:
             return []
 
@@ -192,16 +241,81 @@ class FlagshipMomentumStrategy:
         if period_end <= self.last_period:
             return []
 
+        # A ticker appearing only in a later file may sort before today's
+        # universe. Keep its history but never let it trigger this decision.
+        snapshot = self._universe_snapshot(timestamp)
+        if snapshot is not None and event.symbol not in snapshot.index:
+            return []
+
         signals = self._rebalance(period_end, event.timestamp)
         self.last_period = period_end
         return signals
 
     # ------------------------------------------------------------------
+    def _daily_period(self, timestamp: int) -> pd.Timestamp:
+        date = pd.Timestamp(timestamp)
+        if pd.isna(date) or date.tz is not None or date != date.normalize():
+            raise ValueError("Daily labels must be naive UTC midnights.")
+        return date.to_period(self.rebalance_frequency).end_time.normalize()
+
+    def _on_daily(self, event: MarketEvent) -> List[SignalEvent]:
+        """Decide after all symbols' due fills, before adding today's prices."""
+        if event.symbol not in self.symbol_set or event.symbol in self._closes:
+            raise ValueError("Unexpected or duplicate daily symbol.")
+        if self._session is None:
+            if self._previous is not None and event.timestamp <= self._previous:
+                raise ValueError(
+                    "Daily timestamps must follow prior closes and warmup."
+                )
+            self._session = event.timestamp
+        if event.timestamp != self._session:
+            raise ValueError("Incomplete daily cross-section.")
+        if not np.isfinite(event.price) or event.price <= 0:
+            raise ValueError("Invalid daily close.")
+        self._closes[event.symbol] = float(event.price)
+        if len(self._closes) < len(self.symbols):
+            return []
+
+        period = self._daily_period(event.timestamp)
+        signals: List[SignalEvent] = []
+        if self.last_period is not None and period > self.last_period:
+            signals = self._rebalance(period, event.timestamp)
+        for symbol, close in self._closes.items():
+            history = self.price_history[symbol]
+            history.append(close)
+            del history[: -self.max_history]
+        self.last_period = period
+        self._previous = event.timestamp
+        self._session = None
+        self._closes.clear()
+        return signals
+
     def _rebalance(
         self, period_end: pd.Timestamp, event_timestamp: int
     ) -> List[SignalEvent]:
-        universe = self._universe_snapshot(period_end)
+        decision = pd.Timestamp(event_timestamp)
+        if self.strict_daily:
+            self.rebalanced_at = event_timestamp
+        universe = self._universe_snapshot(decision)
+        if self.strict_daily and universe is not None:
+            if not self.symbol_set.issuperset(universe.index):
+                raise ValueError(
+                    "Eligible universe contains a symbol outside the daily panel."
+                )
+        # The engine holds a live view. Replace all memberships at rebalance,
+        # including when a symbol left the universe or no signal changes.
+        self.sector_map.clear()
+        if universe is not None:
+            self.sector_map.update(
+                {str(s): str(sector) for s, sector in universe["sector"].items()}
+            )
         diagnostics = self._init_rebalance_diagnostics(period_end, universe)
+        diagnostics["decision_at"] = decision.isoformat()
+        if self.strict_daily and self._previous is not None:
+            diagnostics["prices_through"] = pd.Timestamp(self._previous).isoformat()
+        diagnostics["snapshot_date"] = (
+            str(universe["date"].iloc[0].date()) if universe is not None else ""
+        )
         if universe is None or universe.empty:
             self._filter_diagnostics.append(diagnostics)
             return []
@@ -217,12 +331,11 @@ class FlagshipMomentumStrategy:
         return self._build_signals(long_sel, short_sel, event_timestamp, period_end)
 
     # ------------------------------------------------------------------
-    def _universe_snapshot(self, period_end: pd.Timestamp) -> Optional[pd.DataFrame]:
-        eligible = [date for date in self.universe_dates if date <= period_end]
-        if not eligible:
+    def _universe_snapshot(self, decision: pd.Timestamp) -> Optional[pd.DataFrame]:
+        index = bisect_left(self.universe_dates, decision.normalize())
+        if not index:
             return None
-        latest = max(eligible)
-        return self.universe.get(latest)
+        return self.universe[self.universe_dates[index - 1]]
 
     # ------------------------------------------------------------------
     def _required_bars(self) -> int:
@@ -300,8 +413,7 @@ class FlagshipMomentumStrategy:
         single_name = frame.groupby("sector")["momentum"].transform("count") <= 1
         frame.loc[single_name, "sector_z"] = frame.loc[single_name, "momentum"]
         frame["sector_z"] = frame["sector_z"].fillna(0.0)
-        frame.drop(columns=["sector_mean", "sector_std"], inplace=True)
-        return frame
+        return frame.drop(columns=["sector_mean", "sector_std"])
 
     # ------------------------------------------------------------------
     def _select_sleeve(
@@ -335,7 +447,12 @@ class FlagshipMomentumStrategy:
         if diagnostics is not None:
             diagnostics[target_key] = int(target_n)
 
-        ordered = frame.sort_values("sector_z", ascending=ascending)
+        if self.strict_daily:
+            ordered = frame.sort_values(
+                ["sector_z", "symbol"], ascending=[ascending, not ascending]
+            )
+        else:
+            ordered = frame.sort_values("sector_z", ascending=ascending)
         selected_rows = []
         per_sector: Dict[str, int] = defaultdict(int)
         for _, row in ordered.iterrows():
@@ -369,6 +486,10 @@ class FlagshipMomentumStrategy:
         long_set = set(longs.symbols)
         short_set = set(shorts.symbols)
         conflicts = long_set & short_set
+        if self.strict_daily and conflicts:
+            raise ValueError(
+                "Daily long and short targets overlap after sector filtering."
+            )
         for sym in conflicts:
             long_score = float(
                 longs.frame.loc[longs.frame["symbol"] == sym, "sector_z"].iloc[0]
@@ -385,6 +506,30 @@ class FlagshipMomentumStrategy:
 
         signals: List[SignalEvent] = []
         weights = self._compute_weights(longs, shorts)
+        if self.strict_daily:
+            if not self.total_risk_budget:
+                return []
+            # Declare desired holdings every time. The engine compares them
+            # with filled inventory, including any remaining partial exits.
+            for sleeve in (longs, shorts):
+                for _, row in sleeve.frame.iterrows():
+                    symbol = str(row["symbol"])
+                    weight = float(weights[symbol])
+                    if not weight:
+                        continue
+                    meta = self._signal_meta(
+                        row, "long" if weight > 0 else "short", period_end
+                    )
+                    meta["weight"] = meta["target_weight"] = weight
+                    signals.append(
+                        SignalEvent(
+                            event_timestamp,
+                            symbol,
+                            "LONG" if weight > 0 else "SHORT",
+                            meta=meta,
+                        )
+                    )
+            return signals
 
         for symbol, side in list(self.position_side.items()):
             if side == 0:
@@ -457,7 +602,15 @@ class FlagshipMomentumStrategy:
         if not symbols_order or self.total_risk_budget <= 0.0:
             return pd.Series(dtype=float)
 
+        if self.strict_daily and len(symbols_order) == 1:
+            # There is no within-sleeve allocation choice for one security.
+            sign = 1 if not longs.frame.empty else -1
+            return pd.Series([sign * self.total_risk_budget], index=symbols_order)
         returns_df, cov = self._covariance_inputs(symbols_order)
+        if self.strict_daily and set(cov.index) != set(symbols_order):
+            raise ValueError(
+                "The strict allocator needs usable returns for every selected symbol."
+            )
         if cov.empty:
             return self._fallback_weights(longs, shorts)
 
@@ -483,11 +636,21 @@ class FlagshipMomentumStrategy:
                 risk_model=risk_model,
                 returns=returns_df,
                 allow_short=allow_short,
+                fallback_to_equal=not self.strict_daily,
             )
         except ValueError:
+            if self.strict_daily:
+                raise
             weights = self._fallback_weights(longs, shorts)
 
-        return weights.reindex(symbols_order).fillna(0.0)
+        aligned = weights.reindex(symbols_order)
+        if self.strict_daily:
+            if not np.isfinite(aligned).all() or not np.isclose(
+                aligned.abs().sum(), self.total_risk_budget, atol=1e-12, rtol=1e-9
+            ):
+                raise ValueError("Invalid allocation or incomplete budget.")
+            return aligned
+        return aligned.fillna(0.0)
 
     def _covariance_inputs(
         self, symbols: Sequence[str]
@@ -498,7 +661,7 @@ class FlagshipMomentumStrategy:
             prices = self.price_history.get(sym, [])
             if prices is None or len(prices) < lookback + 1:
                 continue
-            tail = np.asarray(prices[-(lookback + 1) :], dtype=float)
+            tail: np.ndarray = np.asarray(prices[-(lookback + 1) :], dtype=float)
             if np.any(tail <= 0):
                 continue
             rets = np.diff(np.log(tail))

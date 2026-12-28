@@ -32,6 +32,8 @@ def _equity_series(
 
 
 def _equity_is_constant(series: np.ndarray, *, tol_abs: float, tol_rel: float) -> bool:
+    if not np.isfinite(series).all():
+        return False
     if series.size <= 1:
         return True
     min_val = float(series.min())
@@ -73,6 +75,32 @@ def evaluate_portfolio_integrity(
     )
 
     reasons: list[str] = []
+    if not equity_series.size:
+        reasons.append("missing equity marks")
+    if (
+        not np.isfinite(initial_equity)
+        or initial_equity <= 0
+        or not np.isfinite(equity_series).all()
+        or (equity_series <= 0).any()
+        or not np.isfinite(final_equity)
+        or final_equity <= 0
+    ):
+        reasons.append("opening cash and all equity marks must be finite and positive")
+    if not np.isfinite(
+        [
+            expected_equity,
+            realized_pnl,
+            unrealized_pnl,
+            turnover,
+            commission_total,
+            borrow_cost_total,
+            slippage_total,
+            recon_error,
+        ]
+    ).all():
+        reasons.append("nonfinite costs, turnover or profit")
+    if equity_series.size and abs(equity_series[-1] - final_equity) > recon_tol:
+        reasons.append("last mark disagrees with inventory and cash")
     if abs(recon_error) > recon_tol:
         reasons.append(
             "final_equity does not reconcile with realized/unrealized PnL and costs"
@@ -82,7 +110,7 @@ def evaluate_portfolio_integrity(
     if (num_trades > 0 or total_costs > 0) and equity_constant:
         reasons.append("equity curve is constant despite trades/costs")
 
-    details = {
+    details: dict[str, float | int | None] = {
         "initial_equity": initial_equity,
         "final_equity": final_equity,
         "realized_pnl": realized_pnl,
@@ -100,4 +128,8 @@ def evaluate_portfolio_integrity(
         "total_costs": float(total_costs),
     }
 
+    # A failed run must still leave a readable JSON receipt.
+    for field, value in details.items():
+        if value is not None and not np.isfinite(value):
+            details[field] = None
     return IntegrityResult(ok=not reasons, reasons=reasons, details=details)

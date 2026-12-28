@@ -1,153 +1,116 @@
-# Reproduce a result
+# Check the market study
 
-A file can be unchanged and still contain the wrong answer. Start with
-the [source checkout](index.md#try-the-checks). Choose how far back you
-can trace the result.
+The original study dates to 15 July 2026. The first check needs only
+Python. To examine a report or source file,
+[install the later verifier](index.md#install-the-verifier).
+Keep local reports and factor files outside the source tree. Use
+only copies you have permission to process. The code license does
+not settle data rights.
 
-| Evidence you have | What the verifier can check |
-| --- | --- |
-| Files and a generic receipt | The bytes in each named file match its hash |
-| A market ledger and its receipt | Dates, decisions, executions, costs, five return summaries, annual folds and bounds on the selection count |
-| The corresponding factor CSV | Calibration, the first position and its turnover, all daily windows and four candidate scores |
-| The CSV and a proposed seed | The 1,999 reported maxima in order, the count before rounding and both historical interval estimates |
+## With the displayed results alone
 
-## Start with one edit
-
-```bash
-python -m microalpha replay-test --details > trials.json
-python scripts/build_replay_reader.py < trials.json
-git diff --exit-code -- docs/assets/replay.html
-```
-
-Open [the resulting reader](assets/replay.html). The rows come from a
-synthetic fixture. Each trial starts with the clean ledger. One cell changes
-and the test writes a new matching receipt. The page displays what the
-two Python checks actually reported. It cannot validate a new ledger.
-
-## Check the market report
+The [market table](market-case.md) lets you check how much the answer
+depends on the benchmark. Subtract the market and fixed columns from
+the target column.
 
 ```bash
-python -m microalpha verify docs/assets/market_case --require-market
+python3 - <<'PY'
+for name, loss, annual in (("Market", -34.22, 15.14), ("Fixed", -22.38, 10.67)):
+    print(name, f"{-15.31 - loss:+.2f}", f"{11.77 - annual:+.2f}")
+PY
 ```
 
-Look for `verification_scope` equal to `market_replay`.
-The verifier recognizes market receipts. A program that depends on a
-market check should also request it explicitly. A generic receipt can
-otherwise return `receipt_hashes_only`. A supplied CSV implies a market check.
+| Benchmark | Reduction in worst loss | Annual return difference |
+| --- | ---: | ---: |
+| Market | +18.91 points | −3.37 points |
+| Fixed | +7.07 points | +1.10 points |
 
-The [ledger](assets/market_case/daily.csv) has 2,198 sessions. Its first
-20 rows lack enough earlier returns to reconstruct the complete rolling
-window without the original input. The remaining 2,178 windows can be
-checked directly. The [manifest](assets/market_case/data_manifest.json)
-gives the expected source hash, schema, dates, units and publisher.
+These differences use rounded percentages. The market's worst loss
+left 65.78% of peak wealth. Dividing the loss by the amount left,
+`34.22 / 65.78`, gives the gain required to recover, about 52.02%.
+The same calculation gives 18.08% for the target and 28.83% for the
+fixed weight. Reconstructing the paths takes daily records.
 
-## Rebuild the bootstrap
+## With the original report
 
-The checkout in the quick start omits the factor snapshot. If you have
-access to the corresponding data, include `data/factors` with
-`git sparse-checkout add data/factors` or substitute the path to a trusted
-copy below. A different CSV spelling or line ending changes its digest.
+Set `REPORT_DIR` to the directory containing your authorized copy of
+the complete v1 market report, including its receipt. In the environment
+where you installed Microalpha, run
 
 ```bash
-python -m microalpha verify docs/assets/market_case \
-  --input data/factors/ff5_mom_daily.csv --resample-seed 20260715
+python -m microalpha verify "${REPORT_DIR:?Set REPORT_DIR first}" --require-market
 ```
 
-The receipt does not record a seed. **20260715 is an explicit assumption**
-from the v1 generator’s default. The replay reconstructs the four paths
-from factor returns and shares one sequence of sampled dates across them.
-A block starts at a uniformly sampled row. Each next day continues around
-the calendar with probability 14/15, otherwise it starts a new block.
-The final transition consumes randomness too.
+Look for `verification_scope` equal to `market_replay`. A generic
+receipt only checks bytes against a list of hashes. Requiring the
+market format also checks the chronology, return arithmetic, individual
+costs, five performance summaries and nine annual periods.
 
-1. For the selection test, subtract the static benchmark and center each
-   candidate’s differential under the null. Each draw keeps the largest
-   studentized mean, floored at zero. The verifier checks all 1,999 stored
-   values to six decimal places **in order**. Swapping two unequal maxima
-   preserves the p-value but fails this check.
-2. Compare the unrounded maxima with the unrounded observed statistic.
-   The count is 932. With one added to numerator and denominator, the
-   p-value is 0.4665.
-3. Use the seed plus one for a separate set of 999 resamples. Compare
-   four endpoints from the historical intervals. The 95% interval for
-   the original ratio against zero is [0.360070, 1.735614]. The interval
-   for annualized compound return is [3.6292%, 20.3096%].
+In the historical report, `replay.observations` is 2,198.
+The records alone contain 2,178 complete rolling decisions, 2,177
+lagged positions and 2,176 consecutive pairs of positions for checking
+turnover. The first 20 decisions need earlier history.
 
-The last two intervals describe one strategy. The paired excess-Sharpe
-comparison in the [market study](market-case.md) uses a separate set of
-resamples, a cash benchmark and matched dates.
+## With the report and its matching input
 
-### When printed zero hides a positive number
-
-The generator counts ties before rounding. A positive score smaller than
-half a trillionth can display as zero. In a [synthetic test](https://github.com/MateoBodon/microalpha/blob/a6a0789eef0934224e96035e171ef1a9696f2361/tests/test_market_replay.py#L642), three returns
-of +0.1% followed by three of −0.1% repeat 42 times. They cancel in exact
-arithmetic. Floating-point summation in the four-column calculation left
-a tiny positive score on the review host. The recorded p-value was 0.4945.
-Treating the printed zero as exact would give 1.
-
-The ordinary source check recomputes exposures independently. Even without
-a seed it checks signed scores near zero using the v1 calculation order
-and identifies the winning column before rounding. A report can list
-four identical scores when one was larger at full precision. A source
-file can settle that question. The simulated count may still be uncertain.
-
-The seeded
-check also matches the v1 parser, rolling calculation, summation order and
-quantile convention. Look for `positive_threshold_printed_as_zero` in
-`resampling`. Near a tie, a change of numerical environment can change
-the count. The published statistic is about 0.4052 and the rounded
-ledger alone puts its exceedance count at exactly 932.
-
-A second synthetic case separates the two weights by about one
-ten-billionth. At very low dispersion, a rounding error in
-a daily difference can dominate the standardized score. For nonconstant
-gaps with sample standard deviation at or below `1e-8`, the verifier
-checks the daily gaps against the original operation order within one
-binary64 epsilon in absolute return units. It checks the stored score
-at its published precision. The output explicitly flags the missing
-independent ratio check. Read `skipped_checks` and `outside_scope` even
-when `status` is `pass`.
-
-## Rebuild the frozen artifacts
-
-These commands write new reports to scratch directories. Run the market
-command only with the original reference input available.
+Set `INPUT_CSV` to your authorized copy of the original factor snapshot.
+The verifier compares its bytes with the report's recorded digest. A
+newer vintage, changed row order or different line endings can prevent
+a match. The UTF-8 file includes `date`, `Mkt_RF` and `RF` with daily
+returns in decimal units. Preserve the full original schema.
 
 ```bash
-python -m microalpha market-demo --out scratch/market
-python -m microalpha verify scratch/market --require-market
-python -m microalpha audit-demo --out scratch/audit
-python -m microalpha verify scratch/audit
+python -m microalpha verify "${REPORT_DIR:?Set REPORT_DIR first}" --require-market \
+  --input "${INPUT_CSV:?Set INPUT_CSV first}" --resample-seed 20260715
 ```
 
-To compare the canonical files with the checked-in receipts, run
+Check `source_replayed` and `declared_reference_digest` inside `replay`.
+Both should be true for this study. The original input supplies the
+2010–16 calibration, the position carried into January 2017, the full
+history for every decision and the scores for four lookbacks.
 
-```python
-import json
-from pathlib import Path
+The receipt omitted the random seed. The command tests **20260715**,
+the generator's default. For this snapshot the replay matches 1,999
+selection maxima in order and counts 932 at least as large as the
+observed statistic. Matching those numbers shows that the assumed
+seed works. The original choice remains unknown.
 
-for name, copy in [("market_case", "market"), ("audit_lab", "audit")]:
-    saved = Path("docs/assets") / name
-    new = Path("scratch") / copy
-    names = set(json.loads((saved / "receipt.json").read_bytes())["artifacts"])
-    for item in sorted(names | {"receipt.json"}):
-        if (saved / item).read_bytes() != (new / item).read_bytes():
-            raise ValueError(f"{name}/{item} differs")
-    print(name, len(names) + 1, "files match")
-```
+The replay also uses 999 separate draws with the seed plus one to check
+four historical endpoints. These are the intervals for annual compound
+return and the old total-return ratio. They concern the target alone.
 
-Expect ten market files and five Audit Lab files. The earlier engineering
-benchmark under `audit_lab` is outside the receipt. Its timing depends on
-hardware and load. See [benchmarks](benchmarks.md).
+If you have only the original input, the [Python reference](api.md#with-the-original-input-alone)
+shows how to rebuild a report temporarily. That tests a new calculation
+against the published figures. It cannot verify a missing historical file.
 
-## Event simulations
+## Two different questions
 
-The [run examples](examples.md) use separate configurations and output
-directories. Keep the exact config, code revision, input snapshot,
-cost model and random seed with each run. A repeatable run can still
-have a clock or accounting error. The [timing guide](leakage-safety.md)
-explains the known gaps in the historical rolling report.
+**Did the 21-session rule have a higher Sharpe over cash?** Resample the
+three realized return series together. Each draw starts on a random date.
+Continue to the next session, wrapping around at the end, or restart at a
+random date with probability `1 / mean block length`. Using the same dates
+keeps the portfolios exposed to the same market shocks.
 
-Never commit licensed source rows, local credentials or private exports.
-The [data policy](wrds.md) is separate from the code license.
+For each of 5, 15 and 60 sessions, take the 2.5th and 97.5th percentiles
+of 1,024 differences in Sharpe. The replay seeds each stream with
+`[20260715, mean block length]`. It leaves the trading rules fixed.
+The [intervals](market-case.md#how-uncertain-is-the-difference) describe
+this sample and do not account for choosing the rule.
+
+**Did any of four lookbacks beat fixed exposure in average daily return?**
+Compare 21, 42, 63 and 126 sessions with the fixed portfolio after
+modeled costs. For each rule, divide the mean daily return difference
+by its sample standard deviation and multiply by the square root of the
+sample size. Keep the largest score, with a floor of zero.
+
+Subtract each series' mean difference before resampling to impose the
+null. Use common dates across rules and blocks averaging 15 sessions.
+Repeat the maximum calculation on each draw. Adding one to the count
+of draws at or above the observed score and one to the total gives
+`(932 + 1) / (1999 + 1) = 0.4665`. This test accounts for these four
+lookbacks. It does not cover other choices a researcher might have tried.
+
+The original comparison counted ties before rounding. Printed values
+can hide small positive scores or ties. When the report alone leaves
+several counts possible, the verifier returns bounds. Read
+`skipped_checks` and `outside_scope` even when the result says `pass`.

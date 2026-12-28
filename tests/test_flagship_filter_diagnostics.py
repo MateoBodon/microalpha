@@ -38,7 +38,8 @@ def test_flagship_filter_diagnostics_counts(tmp_path):
         warmup_history=warmup_history,
     )
 
-    strategy._rebalance(pd.Timestamp("2020-01-31"), event_timestamp=0)
+    decision = pd.Timestamp("2020-01-31")
+    strategy._rebalance(decision, event_timestamp=decision.value)
 
     diagnostics = strategy.get_filter_diagnostics()
     assert diagnostics["rebalance_count"] == 1

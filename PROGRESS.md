@@ -2,6 +2,21 @@
 
 ## 2026-12-28
 
+[Guide review](docs/agent_runs/20261228_043749_ticket-101_reading-guide/RESULTS.md)
+separated market evidence from software tests and narrowed the
+documentation build to the reader pages and two presentation files.
+The comparison and the recorded results are unchanged.
+
+[Rolling accounts](docs/agent_runs/20261228_012325_ticket-101_rolling-accounts/RESULTS.md) records the repair and
+[how to calculate returns](docs/architecture.md). Fresh cash stays out of
+the test returns. The new checks also distinguish an order decision from
+its monthly label and an increase in a short from the sale of a long.
+Review caught an incomplete comparison and a near-constant return
+series with contradictory Sharpe ratios. The single-account table
+and chart now use a dated, passive basket and idle cash. Repricing
+the same trades uses the account metric definitions.
+The next entry describes the preserved failure before this change.
+
 [Replay and guide checks](docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
 reproduced the selection test in order and identified a separate problem in
 the rolling simulation. A second review added source checks for the

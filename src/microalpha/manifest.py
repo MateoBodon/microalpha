@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -163,6 +164,20 @@ def build(
     )
 
 
+def panel_fingerprint(files: Mapping[str, Path]) -> str:
+    """Hash UTF-8 text with normalized newlines, never a local file location."""
+    hashes = {}
+    for role, path in files.items():
+        digest = hashlib.sha256()
+        with path.open(encoding="utf-8") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), ""):
+                digest.update(chunk.encode("utf-8"))
+        hashes[role] = digest.hexdigest()
+    return hashlib.sha256(
+        json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
 def extract_config_summary(raw_config: Mapping[str, Any]) -> dict[str, Any]:
     """Pull key risk/cost parameters from a config mapping for the manifest."""
 
@@ -222,10 +237,14 @@ def extract_config_summary(raw_config: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def write(manifest: Manifest, outdir: str) -> None:
+def write(manifest: Manifest, outdir: str, *, pending: bool = False) -> None:
     """Write the manifest to ``outdir/manifest.json``."""
 
     os.makedirs(outdir, exist_ok=True)
     manifest_path = os.path.join(outdir, "manifest.json")
     with open(manifest_path, "w", encoding="utf-8") as handle:
-        json.dump(asdict(manifest), handle, indent=2)
+        body = asdict(manifest)
+        # An interrupted simulation must not look like a valid result.
+        if pending:
+            body["run_invalid"] = True
+        json.dump(body, handle, indent=2)

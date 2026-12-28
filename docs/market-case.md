@@ -1,223 +1,131 @@
-# What did targeting volatility change?
+# How much did changing exposure help?
 
-The worst decline was 15.31% for the volatility target and 34.22% for
-the US market. The strategy also earned less. The sample gives no
-clear evidence of higher risk-adjusted performance.
+From January 2017 to September 2025, the volatility target had a
+smaller worst loss than either benchmark. The return comparison
+depends on how much risk the benchmark took.
 
-The comparison covers 2,198 sessions from January 2017 to September 2025.
-Target uses the previous 21 sessions to size the next position, targets
-10% annual volatility and caps exposure at 1.5×. Static holds a constant
-fraction of the market. The target column is net of modeled costs.
+Against a fixed 62.5% market allocation, the target reduced the
+worst drawdown by **7.07 percentage points** and earned **1.10 points
+more** in annualized return. Against the full market, it earned
+**3.37 points less**.
 
-| Measure | Target | Market | Static |
+| 2,198 sessions | Target | Market | Fixed |
 | --- | ---: | ---: | ---: |
-| Return¹ | 11.77% | 15.14% | 10.67% |
-| Volatility¹ | 11.37% | 19.25% | 12.03% |
-| v0.3 ratio | 1.0362 | 0.8290 | 0.9030 |
-| Sharpe¹ | 0.8275 | 0.7058 | 0.7058 |
-| Drawdown | −15.31% | −34.22% | −22.38% |
+| Worst drawdown | −15.31% | −34.22% | −22.38% |
+| Annual compound return | 11.77% | 15.14% | 10.67% |
+| Annualized volatility | 11.37% | 19.25% | 12.03% |
+| Sharpe over cash | 0.8275 | 0.7058 | 0.7058 |
+| July 2026 total return ratio | 1.0362 | 0.8290 | 0.9030 |
 
-¹ Annualized. Sharpe uses excess returns over daily cash. Drawdown includes
-the starting balance.
+The target pays modeled trading costs. Neither benchmark pays them.
+Each drawdown measures the decline from that portfolio's own running
+peak, including opening wealth. The original calculation began at the
+first close. Including opening wealth leaves the displayed losses unchanged.
+Return compounds over 252 sessions per year. Annualized volatility uses
+the sample standard deviation of daily total returns.
 
-## Why the static benchmark loses its apparent advantage
+## How the two lower-risk portfolios differed
 
-The frozen v0.3 charts and `sharpe` field use `sqrt(252) × mean(r) / sd(r)`
-on daily **total** returns. The replay subtracts daily `RF` from every
-series before computing both the arithmetic mean and sample standard
-deviation. The static benchmark's excess return is the market excess
-return multiplied by 0.625002 (rounded). That factor cancels in the
-ratio. Its apparent Sharpe advantage of 0.07 disappears. The replay
-also includes starting wealth in drawdown, which protects against a
-loss on the first day. The released drawdowns agree at displayed precision.
+Both aimed for 10% annual volatility. The fixed portfolio set its weight
+once by dividing 10% by annualized volatility over 2010–16.
+It held about 62.5% of its value in the market each day and the rest
+in cash. The target repeated the calculation after each close using
+the most recent 21 sessions. The next session carried the new weight.
 
-| Expected block, sessions | Net strategy minus either benchmark | Paired 95% interval |
-| ---: | ---: | ---: |
-| 5 | +0.122 | −0.261 to +0.474 |
-| 15 | +0.122 | −0.240 to +0.478 |
-| 60 | +0.122 | −0.215 to +0.422 |
+Both rules use the market's daily excess return to estimate risk and
+cap exposure at 150%. The rolling estimate divides the sum of squared
+deviations by 21. The calibration estimate uses the sample correction,
+dividing by the number of observations less one. Both annualize daily
+volatility by multiplying by the square root of 252. The realized
+volatilities of 11.37% and 12.03% show why a common target does not
+guarantee the same risk.
 
-[![The same point estimate lies inside three intervals that include zero](assets/replay_intervals.svg)](assets/replay_intervals.svg)
+## Why both benchmarks have the same Sharpe
 
-The middle interval runs from −0.240 to +0.478. The same data are consistent
-with a disadvantage or an advantage. Changing the average block length
-preserves this uncertainty.
-
-These descriptive percentile intervals resample the realized paths jointly
-using 1,024 circular stationary bootstrap draws per block length. Random
-restarts have probability `1 / length`. Seeds combine 20260715 and length.
-The 15-session setting follows the original selection test. The other two
-are sensitivity checks. Undefined ratios and intervals are reported as null.
-The calculation conditions on the observed strategy and sample. It assumes
-stationarity and does not adjust Sharpe for strategy selection, refit the
-policy or produce a new holdout. The original four-lookback test addresses
-**mean differential return** and gives `p=0.4665`.
-
-[![Out-of-sample equity and drawdown](assets/market_case/equity_drawdown.svg)](assets/market_case/equity_drawdown.svg)
-
-## Challenge the verifier
-
-Start with [a fresh installation](index.md). Run these checks from the
-repository root.
-
-```bash
-python -m microalpha replay-test
-python -m microalpha verify docs/assets/market_case --require-market
-```
-
-The first command generates two years of calibration history and 521
-evaluation weekdays. It makes one mistake in each copy of a clean
-synthetic report, then recomputes the hash. An early decision date,
-a plausible but wrong exposure and an omitted cost all pass a file
-integrity check. The v1 validator accepted all 16 altered reports.
-The replay rejected each and accepted the control.
-
-[Try the edits one by one](assets/replay.html)
-
-The second command checks the published report. The ledger alone supports
-2,178 complete volatility windows, 2,177 lagged exposures and 2,176 pairs
-of reconstructed weights for turnover. It records enough information to
-check return arithmetic and the individual costs on every row. A decision
-must be dated to the previous observation. The verifier also checks the
-scenario, sample dates, annual periods and the summaries for five paths.
-For the original `max_drawdown`, measurement starts at the first close.
-The additional `drawdown_from_initial_capital` includes starting wealth.
-
-Daily returns are printed to nine decimals. Most summaries use six. With
-positive wealth, the growth factor between any two dates is nondecreasing
-in each return. Moving every return by half a rounding unit in either
-direction bounds compound growth and peak-to-trough losses. The verifier
-also propagates rounding through volatility, ratios and total cost.
-
-### How many draws beat the strategy?
-
-For this ledger, rounding leaves only one possible count. Of the 1,999
-stored bootstrap maxima, 932 equaled or exceeded the observed score.
-The finite-sample adjustment gives `(932 + 1) / (1999 + 1) = 0.4665`.
-
-The original test floors both the score and simulated maxima at zero.
-A score of exactly zero counts all draws. A printed zero could have been
-slightly positive. When the available precision leaves room for different
-counts, the verifier reports the range.
-
-With the corresponding factor CSV available, repeat the calculation from
-the input. The [reproduction guide](reproducibility.md) covers the
-checkout, numerical edge cases and optional comparisons.
-
-```bash
-python -m microalpha verify docs/assets/market_case \
-  --input data/factors/ff5_mom_daily.csv --resample-seed 20260715
-```
-
-The UTF-8 input must include `date`, `Mkt_RF` and `RF`. Use decimal daily
-returns and `YYYY-MM-DD` or `YYYY/MM/DD` dates. With just `--input` the
-verifier checks the digest and schema, recalibrates the static weight
-from pre-2017 data, reconstructs the initial position and checks the
-observed scores for all four lookbacks. It also checks which column won
-before rounding and verifies the sign of a score near zero. Even a
-negative zero supplied in both files can be wrong. Look for `source_replayed`.
-
-Adding `--resample-seed` checks the maxima in order, the count before
-rounding and the four endpoints of the original confidence intervals.
-The receipt omits the seed. The example tests the generator's default,
-20260715. A match shows that this seed reproduces the published numbers.
-
-Read `skipped_checks` and `outside_scope` for every run. The checks cannot
-authenticate the receipt, date a data release or validate the chart text.
-The publisher and labels in the frozen report apply to the reference
-snapshot alone.
-
-## The clock is part of the model
-
-For session `t`, the volatility estimate includes returns only through the
-close of `t`. The target is shifted by one full observation and becomes the
-executed exposure on `t+1`. The tracked daily ledger records both
-`signal_available_date` and execution `date`. The verifier rejects any row
-where the first is not strictly earlier than the second. These are modeled
-observation dates. The historical factor snapshot does not establish when
-an investor could have obtained point-in-time vintages or entered at the
-price used to compute a close-to-close return.
-
-The ledger uses the following return identity.
+Let `x` be the daily US market return above cash and `w` the fixed
+market weight of 0.625002, rounded. The fixed portfolio earns `w × x`
+above cash. Multiplying every observation by a positive constant
+multiplies its mean and standard deviation by the same amount.
 
 ```text
-gross(t) = RF(t) + executed_weight(t) × Mkt_RF(t)
-net(t)   = gross(t) - commission(t) - half_spread(t) - impact(t)
+Sharpe over cash = √252 × mean(x) / sample_sd(x)
+Fixed Sharpe     = √252 × w × mean(x) / (w × sample_sd(x))
 ```
 
-No date-`t` return can alter date-`t` exposure. The serialized cost identity
-must reconcile within `5e-9`—less than 0.00005 bp—on every clean reproduction.
+That explains the identical 0.7058 values. In the July 2026 report,
+the field named `sharpe` used total daily returns in the numerator
+and denominator. Cash varies over time and remains in both series.
+The simple scaling argument no longer applies. The old fixed ratio
+of 0.9030 and market ratio of 0.8290 should stay labeled with that
+definition.
 
-## How the comparison charges for trading
+## How uncertain is the difference?
 
-The target can borrow at RF up to 1.5× market exposure. The static
-portfolio holds about 62.5% in the market and the rest in cash. Its
-weight was chosen using 2010–2016 data to aim for the same risk level.
-Realized volatility differs across the two portfolios. The unscaled
-market shows the cost of giving up exposure.
+The target led each benchmark by 0.122 in annualized Sharpe over cash.
+Resampling the same dates for all three portfolios gives
+a wide range of plausible differences.
 
-Costs apply to changes in target weight. The model ignores weight drift
-and gives both benchmarks frictionless execution. For a $1 million
-portfolio it charges 0.35 basis points in commission, 0.50 in half-spread
-and square-root impact with assumed average daily volume of $20 billion.
-Annual turnover of 7.13× costs 6.2 basis points a year in this model.
-The [original report](assets/market_case/metrics.json) also shows five
-times the modeled cost.
+| Mean block length | Paired 95% interval for the gap |
+| ---: | ---: |
+| 5 sessions | −0.261 to +0.474 |
+| 15 sessions | −0.240 to +0.478 |
+| 60 sessions | −0.215 to +0.422 |
 
-## What counts as a year?
+[![Every paired interval includes zero. Open the full chart.](assets/replay_intervals.svg)](assets/replay_intervals.svg)
 
-Each row in the [annual table](assets/market_case/folds.csv) summarizes
-part of the same path. The last year ends in September. The primary
-lookback stays at 21 sessions. For the selection test, the 42-, 63- and
-126-session alternatives enter alongside it. Each candidate's return
-minus the static return is centered under the null. The same dates are
-resampled for every candidate.
+The middle row uses the 15-session setting from the original selection
+test. The other rows vary only the mean block length and random stream.
+All three intervals include zero. They condition on the realized paths
+and assume the dependence in these returns is stable over time.
+The [resampling procedure](reproducibility.md#two-different-questions)
+explains why these intervals and the four-lookback test answer
+different questions. Neither establishes alpha.
 
-The separate [rolling simulator](leakage-safety.md) starts new accounts
-in different windows. Its historical output has a cash reset error. The
-annual summaries here do not restart the portfolio.
+## Who pays for trading?
 
-## Data lineage
+The portfolio can lend or borrow at the daily risk-free rate, `RF`.
+For each session the model uses the exposure set at the preceding
+close and the current market excess return, `Mkt_RF`.
 
-[![Source, clock, cost, inference, and artifact lineage](assets/market_case/data_lineage.svg)](assets/market_case/data_lineage.svg)
-
-The study uses a daily factor snapshot from the Kenneth R. French Data
-Library. The [manifest](assets/market_case/data_manifest.json) identifies
-the source, units, availability assumption and digest for 3,960 rows from
-4 January 2010 through 30 September 2025. A factor return cannot establish
-tradable prices, stock-level survivorship or capacity. The study uses no
-restricted confirmation data.
-
-## Rebuild the interval chart
-
-The [reproduction guide](reproducibility.md) shows how to regenerate the
-reports in a scratch directory and compare all fifteen files. The plotting
-script below reads the checked summary and verifies the reference receipt
-before drawing the intervals.
-
-```bash
-python -m microalpha verify docs/assets/market_case --require-market | python scripts/plot_market_replay.py > replay.svg
-cmp replay.svg docs/assets/replay_intervals.svg
+```text
+gross return = RF + weight × Mkt_RF
+turnover     = |weight − previous weight|
+participation = turnover × $1 million / $20 billion
+cost in basis points = turnover × (0.35 + 0.50 + 10 × √participation)
+net return   = gross return − cost in basis points / 10,000
 ```
 
-## Machine-readable artifacts
+The cost terms are commission, half the bid–ask spread and assumed
+market impact. The model holds the portfolio size and daily volume
+assumptions fixed. It charges for changes in target weights, ignores
+drift in holdings between closes and gives the fixed portfolio free
+rebalancing.
 
-| Artifact | Purpose |
-| --- | --- |
-| [`metrics.json`](assets/market_case/metrics.json) | Baselines, uncertainty, costs, and claim layers |
-| [`daily.csv`](assets/market_case/daily.csv) | Decision/fill clocks, weights, costs, and returns |
-| [`folds.csv`](assets/market_case/folds.csv) | Calendar-year summaries of one path |
-| [`selection.json`](assets/market_case/selection.json) | Every tried lookback and corrected inference |
-| [`data_manifest.json`](assets/market_case/data_manifest.json) | Source, hash, schema, dates, and boundaries |
-| [`artifact_schema.json`](assets/market_case/artifact_schema.json) | Required files, keys, and columns |
-| [`receipt.json`](assets/market_case/receipt.json) | Generator, input, and artifact hashes |
+Turnover averaged 7.13 times portfolio value per year. Modeled charges
+summed to **6.2 basis points per year**. Compounding the gross and net
+returns separately gives a slightly larger gap of **6.95 basis points**
+in annualized return.
 
-## Interpretation
+## What the dates mean
 
-Codex implemented and tested the independent verifier and wrote the replay
-analysis. A separate Codex review found false passes for exact zero
-thresholds and altered report summaries. Regression tests cover those cases.
+The [market generator](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_case.py)
+labels the source as a Kenneth R. French Data Library snapshot from
+an earlier WRDS workflow. It writes that label even if the input
+changes. The [verifier](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_replay.py)
+can check for an exact match to the recorded input. That check
+cannot establish where the data came from or permission to share them.
 
-The released receipt and original generator remain unchanged. The replay adds
-an independent check of the historical arithmetic. It cannot establish an
-executable signal, capacity, future returns or point-in-time source availability.
+The study uses US market excess returns and the risk-free rate.
+Its 3,960 observations run from 4 January 2010 through 30 September
+2025. The first years set the fixed weight and supply history for
+the rolling rule. The comparison covers the remaining 2,198 sessions,
+starting on 3 January 2017.
+
+The study assumes a return is known after that session's close.
+A one-session lag does not establish when the historical data were
+actually available or at what price an order could have filled. The
+[account simulator](architecture.md) is separate. All years in this
+study belong to one continuous path.
+
+The original report keeps its definitions. [Check the results locally](reproducibility.md)
+or [review the assumptions and credits](limitations.md).

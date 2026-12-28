@@ -31,7 +31,9 @@ def _signal_rebalance_key(signal: SignalEvent | None, timestamp: int | None) -> 
 
 def _new_entry(key: str) -> Dict[str, Any]:
     return {
+        # Keep the period key for old consumers. It may be a month end.
         "rebalance_date": key,
+        "period_end": key,
         "selected_long": 0,
         "selected_short": 0,
         "target_weights_nonzero_count": 0,
@@ -230,6 +232,9 @@ class OrderFlowDiagnostics:
                 continue
             key = str(entry.get("period_end", "unknown"))
             diag_entry = self._entry_for_key(key)
+            for label in ("decision_at", "snapshot_date", "prices_through"):
+                if label in entry:
+                    diag_entry[label] = entry[label]
             if "long_selected" in entry:
                 try:
                     diag_entry["selected_long"] = int(entry.get("long_selected") or 0)

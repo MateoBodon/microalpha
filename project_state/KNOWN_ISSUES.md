@@ -5,6 +5,12 @@
 - Large data directories (`data_sp500/`, `data_sp500_enriched/`) are present; avoid deep parsing in automation.
 
 ## Market case v1
+
+The code license does not establish redistribution rights for the factor
+input or its daily ledger. Keep both out of the documentation build.
+The site filter has no effect on source history or existing copies.
+Treat any new distribution of either file as a separate rights decision.
+
 The frozen report uses a zero hurdle in its Sharpe field, starts drawdown
 at the first close and assumes one-row availability. Its fixed publisher and
 headline copy describe only the reference snapshot. Never cite a custom
@@ -13,13 +19,37 @@ docs/market-case.md to check ledger semantics and cash-relative ratios.
 
 A pass is conditional on the listed checks. Inspect skipped_checks and outside_scope in the CLI output. The replay bounds quantization errors and cannot establish the authenticity of the supplied files. A printed zero can mask a positive selection score. Optional resampling needs the original input and an explicit seed assumption. The v1 receipt omits that seed. Without the input, signed statistics are only claims in the supplied files. Use the source to check those signs and distinguish candidates that tie at displayed precision.
 
-## Rolling simulator results on hold
+## Historical rolling output
 
-The legacy walk-forward report can treat a reset to starting cash as a gain or loss. Consecutive test dates overlap, short training grids can tie without trades and the flagship strategy can see a month-end snapshot too early. Do not cite these simulations as performance evidence or use them for selection. The [guide review](../docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md) gives the dates and amounts for a reproduction. The separate annual market case and Audit Lab do not use that path.
+Keep the saved rolling reports out of performance comparisons. Their dates
+can overlap, cash resets can enter the return series and a late membership
+list can reach an earlier decision. An earlier short window assigned all
+four models the same zero score.
+
+The revised tests check the [accounting rules](../docs/rolling-accounts.md).
+The sample membership history ends in December 2020. The tests assume
+a fixed panel and known weekday calendar. The immediate-or-cancel model
+can suppress all slippage. The independent test accounts have no exit trades between
+them. A continuous strategy would have different costs and holdings.
+
+A position check at the decision close cannot bound the marked value after
+a price change or commission. The single-run budget can leave holdings
+untouched for most of the path. The alternative borrowing bills hold
+quantities fixed.
+
+An earlier draft of the strict daily report compared only the cash
+endpoint. The full comparison now requires the matching control file.
+Use a fresh run for that table and overlay. Its long-only reference
+assumes fractional shares and no costs. The results do not measure
+skill or adjust for differences in exposure.
+
+A separate cost calculation used to divide by variation at the scale
+of price rounding. The scenarios now use the same account metrics as the
+headline. Read zero Sharpe for a flat series as a display convention.
 
 ## Benchmark dates
 
 The historical active harness writes a fixed July 2026 measurement date.
-The [benchmark guide](../docs/benchmarks.md) marks the saved numbers as
-historical and profiles a scratch run separately. Do not use the old
-harness date as evidence of when a new run happened.
+Do not use that date as evidence of when a new run happened.
+The [benchmark guide](../docs/benchmarks.md) explains why the two old
+measurements cannot establish a speedup.

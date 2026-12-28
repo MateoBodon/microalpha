@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+- Fixed overlapping test dates and reset gains in rolling accounts.
+  The bundled example now has seven complete tests through September
+  2021. Preserve the earlier reports as historical records.
+- Added a strict daily panel with prior membership, warmup history,
+  decision timestamps, execution after the decision and joint position
+  limits. Added checks for capital, financing, turnover and solvency.
+- Documented [how to link independent accounts](docs/rolling-accounts.md).
+  Training draws stay separate from test returns.
+- Moved the sample Make outputs to `artifacts/_local`. Each report now
+  defaults to its run directory. The new single-account summary distinguishes
+  resampled Sharpe ratios, the cost of a fill and the cost of holding a short.
+- The strict daily report compares cash and a passive index on the
+  account calendar. Cost scenarios use the same ratio conventions as
+  the account. Rebuild the sample to save its companion control file.
+  Earlier summaries remain available at their original paths.
+
 - Added `microalpha replay-test` and independent market ledger verification,
   including optional calibration replay from a trusted CSV with `verify --input`.
 - Distinguished v0.3 total-return ratios from daily cash-relative Sharpe.
@@ -11,8 +27,10 @@ All notable changes to this project will be documented in this file. The format 
 - Checked all five path summaries, annual folds and cost assumptions. Enforced
   p = 1 at an exact zero threshold and distinguished a rounded zero.
   Used the source to check signs at the floor and identify the winner before rounding.
-- Added `verify --require-market`, optional `--input` with `--resample-seed`,
-  and an interactive guide to the 16 edits from `replay-test --details`.
+- Added `verify --require-market` and optional `--input` with `--resample-seed`.
+- Updated the [market comparison](docs/market-case.md) and limited the
+  documentation build to named guides, the stylesheet and an interval
+  chart. Removed generated demonstrations from the guide.
 - Updated the source installation and API examples. Flagged date overlap,
   balance resets and signal timing in the historical rolling examples.
 

@@ -12,8 +12,8 @@ from .config import BacktestCfg
 class WalkForwardWindow(BaseModel):
     start: str
     end: str
-    training_days: int = Field(gt=0)
-    testing_days: int = Field(gt=0)
+    training_days: int = Field(gt=0, strict=True)
+    testing_days: int = Field(gt=0, strict=True)
 
 
 class HoldoutWindow(BaseModel):
@@ -36,6 +36,7 @@ class NonDegenerateCfg(BaseModel):
 
 
 class WFVCfg(BaseModel):
+    input_kind: Literal["unspecified", "synthetic"] = "unspecified"
     template: BacktestCfg
     walkforward: WalkForwardWindow
     holdout: HoldoutWindow | None = None

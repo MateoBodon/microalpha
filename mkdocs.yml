@@ -1,51 +1,59 @@
 site_name: Microalpha
-site_url: https://mateobodon.github.io/microalpha
-extra_css:
-  - assets/reading.css
+site_url: https://mateobodon.github.io/microalpha/
+site_description: What volatility targeting changed in a retrospective US market comparison, January 2017 to September 2025.
 theme:
   name: material
   font: false
   features:
     - content.code.copy
-    - navigation.sections
+extra_css:
+  - assets/reading.css
+docs_dir: docs
+# Keep the build closed to new files by default. Omitting a path from nav
+# alone leaves historical articles, exports and generated readers accessible.
+exclude_docs: |
+  **
+  !/index.md
+  !/market-case.md
+  !/reproducibility.md
+  !/api.md
+  !/architecture.md
+  !/limitations.md
+  !/leakage-safety.md
+  !/rolling-accounts.md
+  !/examples.md
+  !/audit-lab.md
+  !/benchmarks.md
+  !/PORTFOLIO_IMPACT_BRIEF.md
+  !/factors.md
+  !/wrds.md
+  !/flagship_momentum_wrds.md
+  !/assets/reading.css
+  !/assets/replay_intervals.svg
+  # Include Material assets, whose filenames vary by release.
+  !/assets/images/favicon.png
+  !/assets/stylesheets/main.*.min.css
+  !/assets/javascripts/bundle.*.min.js
+  !/assets/javascripts/workers/search.*.min.js
+# Keep earlier links to the method notes working without crowding the menu.
+not_in_nav: |
+  /leakage-safety.md
+  /rolling-accounts.md
+  /examples.md
+  /audit-lab.md
+  /benchmarks.md
+  /PORTFOLIO_IMPACT_BRIEF.md
+  /factors.md
+  /wrds.md
+  /flagship_momentum_wrds.md
 nav:
-  - Home: index.md
-  - Market Risk Case: market-case.md
-  - Audit Lab: audit-lab.md
-  - Architecture: architecture.md
-  - API & CLI: api.md
-  - Examples: examples.md
-  - Reproducibility: reproducibility.md
-  - Timing and leakage: leakage-safety.md
-  - Benchmarks: benchmarks.md
-  - Limitations: limitations.md
-  - Research case study: portfolio_evidence_2026-07-11.md
-  - Market study in brief: PORTFOLIO_IMPACT_BRIEF.md
-  - Licensed-data research:
-      - Data policy: wrds.md
-      - Strategy specification: flagship_momentum_wrds.md
-      - Historical results: results_wrds.md
-      - Factor analysis: factors.md
+  - US market study: index.md
+  - Risk and return: market-case.md
+  - Reproduce the comparison: reproducibility.md
+  - Python reference: api.md
+  - Simulation accounts: architecture.md
+  - What the evidence covers: limitations.md
 extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/MateoBodon/microalpha
-docs_dir: docs
-not_in_nav: |
-  /agent_runs/**
-  /gpt_outputs/**
-  /prompts/**
-  /portfolio/**
-  /tickets/**
-  /CODEX_SPRINT_TICKETS.md
-  /DECISIONS.md
-  /DOCS_AND_LOGGING_SYSTEM.md
-  /NOW.md
-  /PLAN_OF_RECORD.md
-  /RUNBOOK.md
-  /RUN_REGISTRY.md
-  /TICKETS.md
-  /data_sp500.md
-  /flagship_strategy.md
-  /results_wrds_resume.md
-  /results_wrds_smoke.md

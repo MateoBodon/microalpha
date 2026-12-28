@@ -79,22 +79,22 @@ def main() -> None:
     )
     report_parser.add_argument(
         "--summary-out",
-        default=str(Path("reports/summaries/flagship_mom.md")),
-        help="Markdown output path (default: reports/summaries/flagship_mom.md).",
+        default=None,
+        help="Defaults to summary.md (linked runs use linked_report.md) inside the run.",
     )
     report_parser.add_argument(
         "--tearsheet-out",
         default=None,
         help=(
             "PNG output path for the equity curve plot "
-            f"(default: <artifact>/{DEFAULT_EQUITY_NAME})."
+            f"(default: <artifact>/{DEFAULT_EQUITY_NAME}, linked runs use linked_wealth.png)."
         ),
     )
     report_parser.add_argument(
         "--bootstrap-out",
         default=None,
         help=(
-            "PNG output path for the bootstrap histogram "
+            "PNG output for the bootstrap histogram on unlinked runs only "
             f"(default: <artifact>/{DEFAULT_BOOTSTRAP_NAME})."
         ),
     )
@@ -254,6 +254,40 @@ def main() -> None:
         if not equity_csv.exists():
             raise SystemExit("Artifact directory missing equity_curve.csv")
 
+        from .manifest import ManifestLoadError
+        from .reporting.daily_controls import daily_comparison
+        from .reporting.linked import linked_manifest, render_linked
+
+        try:
+            linked = linked_manifest(artifact_dir)
+            if linked is not None:
+                if args.bootstrap_out is not None:
+                    parser.error("Linked folds have no pooled bootstrap histogram.")
+                linked_result = render_linked(
+                    artifact_dir,
+                    linked,
+                    summary=Path(args.summary_out or artifact_dir / "linked_report.md"),
+                    image=Path(
+                        args.tearsheet_out or artifact_dir / "linked_wealth.png"
+                    ),
+                    title=args.title,
+                )
+                print(
+                    json.dumps(
+                        {
+                            **linked_result,
+                            "runtime_sec": round(time.time() - t0, 3),
+                            "version": _resolve_version(),
+                        },
+                        indent=2,
+                    )
+                )
+                return
+            # Reject a missing or mismatched comparison before writing any plots.
+            daily_comparison(artifact_dir)
+        except (KeyError, TypeError, ValueError, OSError, ManifestLoadError) as exc:
+            parser.error(f"report failed: {exc}")
+
         equity_plot_path = (
             Path(args.tearsheet_out).resolve()
             if args.tearsheet_out
@@ -286,17 +320,16 @@ def main() -> None:
         if default_factor_csv.exists() and "sample_wfv" in str(artifact_dir):
             factor_csv_arg = default_factor_csv
 
+        robustness = write_robustness_artifacts(artifact_dir)
         summary_path = generate_summary(
             artifact_dir=artifact_dir,
-            output_path=args.summary_out,
+            output_path=args.summary_out or artifact_dir / "summary.md",
             title=args.title,
             top_exposures=args.top_exposures,
             equity_image=outputs.get("equity_curve"),
             bootstrap_image=outputs.get("bootstrap_hist"),
             factor_csv=factor_csv_arg,
         )
-
-        robustness = write_robustness_artifacts(artifact_dir)
 
         manifest = {
             "artifact_dir": str(artifact_dir),
