@@ -1,272 +1,133 @@
-# microalpha
+# Microalpha
 
-[Historical release](https://github.com/MateoBodon/microalpha/releases/tag/v0.3.0) · [Replay method](docs/market-case.md) · [Event model](docs/architecture.md) · [MIT license](LICENSE)
+[Open the interactive ledger](https://mateobodon.github.io/microalpha/assets/replay.html) ·
+[Compare two drawdowns](https://mateobodon.com/work/microalpha) ·
+[Read the method](docs/market-case.md) · [API](docs/api.md)
 
-**Can a backtest be wrong even when every file matches its hash?**
+**Can a backtest pass every file check with the wrong trade?**
 
-A simulation can charge the wrong commission, write a report and hash that
-report perfectly. Microalpha checks what the trades should have cost.
-In a synthetic test the original verifier accepted all 16 altered ledgers
-after their hashes were recomputed. The new replay rejects all 16 and
-accepts the clean ledger.
+Thursday’s decision was to put 77.21% of the portfolio in the market on
+Friday. Suppose a bug records 141% instead. That fits under the 150% limit.
+The program writes the file and computes a perfectly good checksum for it.
 
-## Try the replay
+Microalpha goes back one row. Friday’s exposure has to match Thursday’s
+decision. This is one of 16 mistakes planted in a synthetic ledger. After
+the file hashes were updated, the original validator accepted all 16.
+The new replay caught every one and accepted the untouched report.
 
-Use Python 3.10–3.13 in a fresh environment. These commands check out
-the review branch. The published v0.3.0 package predates the replay.
+## Try it in a fresh checkout
+
+Use Python 3.10–3.13. The POSIX commands below use 3.12 and download just
+the code, examples and reports needed here. The release labeled v0.3.0
+predates the verifier. The package with the same name on PyPI is unrelated.
 
 ```bash
-git clone https://github.com/MateoBodon/microalpha.git
+git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
-git switch feat/ticket-100-market-audit
+git sparse-checkout set src scripts docs/assets/market_case docs/assets/audit_lab configs data/sample
+git checkout --detach 225fa689abb08fd8df77d008eb5c37942d20249a
+python3.12 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
 python -m microalpha replay-test
-python -m microalpha verify docs/assets/market_case
+python -m microalpha verify docs/assets/market_case --require-market
 ```
 
-The first check creates synthetic factors in a temporary directory. The second reads the published report offline. It checks lagged
-exposure, the cost scenario, five return summaries and nine annual folds.
-It checks the reported p-value against stored bootstrap maxima and computes
-Sharpe using the same daily cash rate for all three comparison series.
-See `skipped_checks` and `outside_scope` in the output for limits.
+The first test generates synthetic daily returns in a temporary
+directory. Look for `public_verifier_rejections` equal to 16. Open
+[the saved trials](docs/assets/replay.html) in a browser for an offline
+comparison, or add `--details` to print the numbers behind each one.
 
-## What changes after subtracting cash?
+The last command checks the published market ledger. A successful result
+reports `verification_scope` equal to `market_replay`. The program checks
+each session’s arithmetic, five performance summaries and nine annual
+periods. It can reconstruct 2,178 complete volatility windows from the
+2,198 ledger rows. The first 20 need earlier returns.
 
-The strategy cut the worst drawdown from 34.22% to 15.31%. It also earned
-less than the unscaled market. A fair comparison needs to account for the
-cash that earned interest while the strategy held less market exposure.
+## What changed when the strategy took less risk?
 
-The table covers January 2017 to September 2025. Target is net of costs.
-Static holds a constant fraction of the US market and the rest in cash.
+From January 2017 through September 2025, targeting 10% volatility cut the
+worst drawdown by 18.91 percentage points. It also earned less than simply
+holding the market. The static comparison fixes its market exposure using
+data from the calibration period.
 
-| Measure | Target | Market | Static |
+| Annualized unless noted | Target, after costs | Market | Static |
 | --- | ---: | ---: | ---: |
-| Annualized return | 11.77% | 15.14% | 10.67% |
-| Annualized volatility | 11.37% | 19.25% | 12.03% |
-| Total return ratio | 1.04 | 0.83 | 0.90 |
-| **Excess Sharpe** | **0.83** | **0.71** | **0.71** |
-| Maximum drawdown | −15.31% | −34.22% | −22.38% |
+| Compound return | 11.77% | 15.14% | 10.67% |
+| Volatility | 11.37% | 19.25% | 12.03% |
+| Original ratio against zero | 1.04 | 0.83 | 0.90 |
+| **Sharpe over cash** | **0.83** | **0.71** | **0.71** |
+| Worst drawdown over the sample | −15.31% | −34.22% | −22.38% |
 
-The static allocation scales the market's excess return by a positive
-constant, so its excess Sharpe must equal the market's. The net strategy
-scored 0.12 higher, with a paired 95% bootstrap interval of −0.24 to +0.48.
-Its drawdown was smaller and its return trailed the market. The original
-four-lookback test of mean differential return gave `p=0.4665`.
-**This retrospective sample does not establish alpha.**
-[Read the replay and its limits](docs/market-case.md).
+Why do the last two Sharpe ratios agree? After cash is subtracted,
+the static portfolio earns a fixed multiple of the market’s excess return.
+That multiple cancels when the mean is divided by the standard deviation.
 
-![The strategy’s excess Sharpe exceeds the market by 0.122. Paired 95% intervals at 5, 15 and 60 sessions all straddle zero.](docs/assets/replay_intervals.svg)
+The target’s Sharpe advantage was 0.122. Its paired 95% interval ran from
+−0.240 to +0.478 with 15-session blocks. Shorter and longer blocks also
+put zero inside the interval. **This sample does not establish alpha.**
 
-Codex implemented this replay and its tests, performed the independent
-challenge, and wrote the accompanying analysis. The original generator
-and market receipt are unchanged.
+![All three paired intervals for the difference in excess Sharpe cross zero.](docs/assets/replay_intervals.svg)
 
-### The original return paths
+## Can the original selection test be reproduced?
 
-The archived chart uses the original return series. Its historical ratio
-uses total returns. The comparison above uses daily excess returns.
-
-![Out-of-sample equity and drawdown against market and risk-matched baselines](docs/assets/market_case/equity_drawdown.svg)
-
-## Four mistakes that can make a backtest look better
-
-![Four paired Audit Lab results: leaky versus point-in-time data, same-tick versus queued execution, gross versus costed returns, and naive versus corrected selection](docs/assets/audit_lab/audit_lab.svg)
+With the corresponding factor CSV available, run the stronger check.
+If you used the sparse checkout and have access to the reference snapshot,
+`git sparse-checkout add data/factors` includes that directory.
 
 ```bash
-python -m microalpha audit-demo
-python -m microalpha verify docs/assets/audit_lab
+python -m microalpha verify docs/assets/market_case \
+  --input data/factors/ff5_mom_daily.csv --resample-seed 20260715
 ```
 
-Audit Lab uses no network, provider, licensed data, or hidden holdout. It
-recreates the tracked correctness evidence under `docs/assets/audit_lab/`.
+The test asks whether any of four lookbacks beat the static portfolio in
+mean return. The replay rebuilds the four candidates, checks **1,999
+simulated maxima in order** and counts **932** that met or exceeded
+the observed statistic. With the finite-sample adjustment,
+`(932 + 1) / (1999 + 1) = 0.4665`. That p-value addresses a different
+question from the Sharpe interval above.
 
-| Failure injected into the synthetic fixture | Naive result | Audited result | What stopped it |
-| --- | ---: | ---: | --- |
-| Revised value used before availability | Sharpe `+20.53` | `−0.17` | 756 unavailable rows blocked |
-| Same-tick signal and fill | Sharpe `+21.89` | `+0.17` | Fill queued until the t+1 market event |
-| Costs omitted from a planted control | Sharpe `+0.57` | `−0.68` | Commission, spread, impact, and borrow reconciled |
-| Best of 128 noise models | Sharpe `+1.38` | OOS `−1.28` | Walk-forward split; max-stat `p=0.601` |
+The seed is the generator’s default. The receipt does not say which seed
+was used. The [reproduction guide](docs/reproducibility.md) explains the
+assumption and a rounding case that can change the count.
 
-A separate fixture includes a deliberately planted effect. The test picks it
-up at `p=0.001`. Together the fixtures check that the test can detect a
-known signal and reject a lucky draw. All four examples are synthetic.
+## Four other ways to fool a backtest
 
-Canonical receipt SHA-256:
-`6e36c2397696d7e9eecbd058cbfc1ba522c8ffba7e5798224de86b20457b6575`.
-The [receipt](docs/assets/audit_lab/receipt.json) binds the input fixture,
-generator version and source, and every JSON, CSV, and SVG artifact by hash.
+[Audit Lab](docs/audit-lab.md) makes each error on purpose.
+Every value in this table is an annualized Sharpe on synthetic inputs.
 
-In the archived Apple arm64 benchmark, Audit Lab completed in a median
-`1.3745 s` across five runs and the no-op event loop processed `1,464,231`
-events/s. These are host-dependent engineering baselines, documented in the
-[benchmark receipt](docs/assets/audit_lab/benchmark.json), not correctness or
-performance promises.
+| Experiment | First result | With the check |
+| --- | ---: | ---: |
+| Use a revision before it was available | +20.53 | −0.17 |
+| Fill an order on the signal tick | +21.89 | +0.17 |
+| Ignore trading and borrowing costs | +0.57 | −0.68 |
+| Pick the best of 128 noise strategies | +1.38 | −1.28 out of sample |
 
-## How an order reaches the ledger
+Run `python -m microalpha audit-demo --out scratch/audit`. Its [receipt](docs/assets/audit_lab/receipt.json)
+describes the files produced. A hash check on that directory gives
+`receipt_hashes_only`. Only the market-case format supports the financial
+replay above.
 
-![Audit lineage from synthetic oracle through availability gate, event queue, cost ledger, and SHA-256 receipt](docs/assets/audit_lab/data_lineage.svg)
+## What to use with care
 
-- **Point-in-time discipline** — `require_point_in_time` fails closed on
-  `available_at > decision_at` and reports exact violating row IDs and counts;
-  the Market Risk Case manifest retains publisher, source URL, content hash,
-  date range, units, and availability rules.
-- **Event-time execution** — orders become planned execution slices; future
-  fills cannot change cash, positions, turnover, P&L, or logs before their
-  market event is processed.
-- **Configurable execution costs** — commission, spread, slippage/impact,
-  borrow, turnover, exposure, and capacity controls. These are simulation
-  models, not claims of venue calibration.
-- **Walk-forward evaluation** — parameter selection is isolated from test and
-  holdout windows, with fold-level manifests and artifacts.
-- **Selection control** — candidate-minus-benchmark returns are null-centered
-  and synchronously resampled for a max-statistic test that preserves
-  cross-model dependence.
-- **Artifact provenance** — generator source, version, seed, schema, inputs,
-  and canonical outputs are hash-bound. The Audit Lab excludes clocks, hosts,
-  and absolute paths, so clean directories reproduce identical bytes.
+- The public study uses a factor return and modeled costs. It gives no
+  evidence about live fills, market impact at a venue or capacity.
+- **Rolling simulator results are on hold.** The older
+  [single-run example](artifacts/sample_flagship) and
+  [walk-forward report](artifacts/sample_wfv) are historical output.
+  The [boundary example](docs/examples.md#inspect-fold-boundaries) shows
+  how restarting cash manufactured a gain. Timing and allocation issues
+  also affect the flagship strategy. The public market case uses a
+  separate calculation.
+- In a [separate research campaign](docs/portfolio_evidence_2026-07-11.md)
+  six hypotheses missed the promotion criteria. Its confirmation period
+  remained sealed. No new holdout was opened here.
 
-Audit Lab uses transparent NumPy oracle constructions so each injected failure
-has known ground truth. Production event scheduling is exercised separately by
-the [future-fill regression test](tests/test_tplus1_execution.py); the shared
-max-statistic implementation is covered by
-[selection-control tests](tests/test_multiple_testing.py).
+See the [architecture](docs/architecture.md), [timing checks](docs/leakage-safety.md),
+[benchmarks](docs/benchmarks.md), [limitations](docs/limitations.md) and
+[historical release](https://github.com/MateoBodon/microalpha/releases/tag/v0.3.0).
 
-## Architecture
-
-```mermaid
-flowchart LR
-    A["Point-in-time data<br/>availability + lineage"] --> B["Strategy<br/>signal at event t"]
-    B --> C["Portfolio + risk<br/>sizing and constraints"]
-    C --> D["Execution plan<br/>queued slices"]
-    D --> E["Broker fill<br/>only when event arrives"]
-    E --> F["Cost + P&L ledger<br/>exact reconciliation"]
-    F --> G["Walk-forward evidence<br/>benchmark + max statistic"]
-    G --> H["Artifact receipt<br/>schemas + SHA-256"]
-```
-
-Data access, signal formation, portfolio construction, execution, inference,
-and claim gating remain separate so each timing assumption has a testable
-boundary. See the [architecture guide](docs/architecture.md) and
-[Audit Lab methodology](docs/audit-lab.md).
-
-## CLI and Python API
-
-| Command | Purpose |
-| --- | --- |
-| `microalpha market-demo` | Rebuild the real-data market-risk report and receipt |
-| `microalpha audit-demo` | Rebuild the deterministic correctness fixture and receipt |
-| `microalpha replay-test` | Run the clean fixture and 16 independently rehashed faults |
-| `microalpha verify <artifact-dir> [--input <csv>]` | Check receipts and replay market ledger semantics. Add a trusted input to include calibration. |
-| `microalpha --version` | Print the installed distribution version |
-| `microalpha run --config <yaml> --out <dir>` | Run one event-driven simulation |
-| `microalpha wfv --config <yaml> --out <dir>` | Run walk-forward selection and evaluation |
-| `microalpha report --artifact-dir <run>` | Render a report from an existing artifact set |
-| `microalpha info` | Print environment and package metadata as JSON |
-
-The same demo is available as a Python API:
-
-```python
-from microalpha.audit_lab import run_audit_lab
-
-result = run_audit_lab("my-audit-evidence")
-print(result["receipt_sha256"])
-```
-
-Core extension points cover strategies, data handlers, portfolio policies,
-execution models, slippage, reporting, and statistical controls. See the
-[API guide](docs/api.md) and [examples](docs/examples.md).
-
-## Reproduce and verify
-
-```bash
-# Rebuild the two reports and check them against the repository
-python -m microalpha market-demo
-python -m microalpha audit-demo
-python -m microalpha verify docs/assets/market_case
-python -m microalpha verify docs/assets/audit_lab
-python benchmarks/bench_v030.py --output local_benchmark.json
-git diff --exit-code -- docs/assets/market_case docs/assets/audit_lab
-
-# Contributor gates
-python -m pip install -e '.[dev]'
-ruff check .
-black --check .
-isort --check-only .
-mypy --follow-imports=skip \
-  src/microalpha/audit_lab.py src/microalpha/multiple_testing.py \
-  src/microalpha/engine.py src/microalpha/execution.py \
-  src/microalpha/reporting/factors.py
-pytest -m "not wrds" --cov=microalpha --cov-report=term-missing
-python scripts/check_data_policy.py
-git ls-files -z README.md PROJECT.md pyproject.toml LICENSE CHANGELOG.md \
-  Makefile 'src/**' 'tests/**' 'scripts/**' '.github/**' \
-  docs/index.md docs/market-case.md docs/audit-lab.md docs/architecture.md docs/api.md \
-  docs/examples.md docs/reproducibility.md docs/leakage-safety.md \
-  docs/benchmarks.md docs/limitations.md docs/portfolio_evidence_2026-07-11.md \
-  docs/wrds.md docs/flagship_momentum_wrds.md docs/results_wrds.md docs/factors.md \
-  docs/assets/engineering_benchmark_v030.json \
-  'docs/assets/audit_lab/**' 'docs/assets/market_case/**' \
-  | xargs -0 detect-secrets-hook --baseline .secrets.baseline
-mkdocs build --strict
-```
-
-CI runs the supported Python matrix and enforces lint, format, types, secret
-scanning, tests, coverage, both deterministic regenerations, artifact
-verification, and strict docs.
-
-Two earlier synthetic examples illustrate the reporting formats, [`artifacts/sample_flagship`](artifacts/sample_flagship) and
-[`artifacts/sample_wfv`](artifacts/sample_wfv). They are historical examples;
-the Audit Lab above is the canonical product demonstration.
-
-## What happened when six hypotheses failed
-
-Microalpha was also used for a preregistered 2017–2022 licensed-data research
-campaign. Six frozen mechanisms—including momentum, residual momentum, low
-volatility, reversal, a fundamentals composite, and an SEC cash-earnings
-candidate—each failed at least one promotion gate. The strongest development
-candidate reached net HAC Sharpe `0.4736`, missed the `0.50` threshold, and
-failed harsh costs at `−0.1034`. The 2023–2025 confirmation set remains sealed.
-
-The [decision record](docs/portfolio_evidence_2026-07-11.md) explains which
-tests failed and why the confirmation window stayed sealed. The record
-contains aggregate results only.
-
-## Repository map
-
-| Path | Role |
-| --- | --- |
-| `src/microalpha/` | Engine, events, data, strategies, execution, portfolio, risk, inference, reporting |
-| `tests/` | Chronology, execution, holdout, statistics, artifact, CLI, and data-policy contracts |
-| `docs/assets/market_case/` | Real-data ledger, folds, report, schema, source manifest, and receipt |
-| `docs/assets/audit_lab/` | Generated public correctness evidence and SHA-256 receipt |
-| `configs/` | Reproducible sample, public, and local licensed-data workflows |
-| `docs/` | Product guides, methodology, API, limitations, and historical case study |
-| `artifacts/` | Run-scoped simulation outputs; most generated paths remain untracked |
-
-Historical project logs remain available for provenance, but a new user should
-start with **Market Risk Case → Audit Lab → Architecture → Reproducibility → Limitations**.
-
-## Limits and claim boundary
-
-- Microalpha is research software, not a broker, execution venue, or live
-  trading system.
-- The Audit Lab is synthetic and deliberately adversarial. Its positive controls
-  are not evidence of market predictability.
-- Cost and impact models are configurable simulations; they are not calibrated
-  to every asset, venue, or order type.
-- Point-in-time safety ultimately depends on correct source availability
-  metadata. A manifest cannot repair an incorrectly labeled dataset.
-- Licensed-data research is reproducible only for authorized users with the
-  exact source snapshot. The repository excludes restricted source rows.
-- No public package is published to PyPI because that distribution name belongs
-  to an unrelated project. Install this repository from source or a GitHub
-  release artifact.
-
-See [limitations](docs/limitations.md), [data policy](docs/wrds.md), and
-[reproducibility](docs/reproducibility.md).
-
-## License
-
-Code is available under the [MIT License](LICENSE). Data sources and generated
-research inputs may carry separate restrictions. The license does not grant
-rights to third-party datasets.
+OpenAI Codex implemented and challenged the replay, built the interactive
+reader and prepared these guides. The original market generator and its
+receipt are unchanged. The [MIT license](LICENSE) covers the code. Third-party
+data has separate terms.

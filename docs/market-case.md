@@ -37,7 +37,7 @@ loss on the first day. The released drawdowns agree at displayed precision.
 | 15 | +0.122 | −0.240 to +0.478 |
 | 60 | +0.122 | −0.215 to +0.422 |
 
-![The same point estimate lies inside three intervals that include zero](assets/replay_intervals.svg)
+[![The same point estimate lies inside three intervals that include zero](assets/replay_intervals.svg)](assets/replay_intervals.svg)
 
 The middle interval runs from −0.240 to +0.478. The same data are consistent
 with a disadvantage or an advantage. Changing the average block length
@@ -53,71 +53,84 @@ stationarity and does not adjust Sharpe for strategy selection, refit the
 policy or produce a new holdout. The original four-lookback test addresses
 **mean differential return** and gives `p=0.4665`.
 
-![Out-of-sample equity and drawdown](assets/market_case/equity_drawdown.svg)
+[![Out-of-sample equity and drawdown](assets/market_case/equity_drawdown.svg)](assets/market_case/equity_drawdown.svg)
 
 ## Challenge the verifier
 
+Start with [a fresh installation](index.md). Run these checks from the
+repository root.
+
 ```bash
 python -m microalpha replay-test
-python -m microalpha verify docs/assets/market_case
-# For a trusted local source with calibration history
-python -m microalpha verify docs/assets/market_case --input data/factors/ff5_mom_daily.csv
+python -m microalpha verify docs/assets/market_case --require-market
 ```
 
-A generator can hash its own mistake. The first command simulates two
-calibration years and 521 evaluation weekdays, checks a clean report, then
-changes one field at a time and recomputes the file hash. Examples include
-a stale decision date, an incorrect exposure, an empty cost and a wrong
-benchmark. The v1 validator rejected 0 of these 16 cases. The independent
-public verifier rejected all 16. These are injected faults.
+The first command generates two years of calibration history and 521
+evaluation weekdays. It makes one mistake in each copy of a clean
+synthetic report, then recomputes the hash. An early decision date,
+a plausible but wrong exposure and an omitted cost all pass a file
+integrity check. The v1 validator accepted all 16 altered reports.
+The replay rejected each and accepted the control.
 
-The ledger alone supports 2,178 complete volatility windows, 2,177 lagged
-exposures and 2,176 independently reconstructed turnover pairs. It also
-supports checking every day's return arithmetic and component costs.
-The replay requires the previous observation as the signal date. It checks
-the signal and execution clocks, fixed rule, scenario parameters, sample
-limits, annual folds and aggregate costs. It reconciles each summary for
-the net, gross, stressed, market and static paths. The historical
-`max_drawdown` starts at the first close. The separate
-`drawdown_from_initial_capital` includes initial wealth.
+[Try the edits one by one](assets/replay.html)
 
-The daily CSV rounds returns to nine decimals and most summaries to six.
-For positive wealth, cumulative growth and every peak-to-trough growth
-factor are monotone in each return. The replay shifts each return down and
-up by half a rounding unit to bound compounded returns and drawdown. It
-also propagates rounding through volatility, ratios and cost totals.
+The second command checks the published report. The ledger alone supports
+2,178 complete volatility windows, 2,177 lagged exposures and 2,176 pairs
+of reconstructed weights for turnover. It records enough information to
+check return arithmetic and the individual costs on every row. A decision
+must be dated to the previous observation. The verifier also checks the
+scenario, sample dates, annual periods and the summaries for five paths.
+For the original `max_drawdown`, measurement starts at the first close.
+The additional `drawdown_from_initial_capital` includes starting wealth.
 
-The verifier checks the primary differential statistic and compares the
-reported p-value with 1,999 recorded maxima. The original test floors the
-observed statistic and all simulated maxima at zero. At zero all 1,999
-draws count, so p must equal one. For a positive statistic, rounded maxima
-near the threshold can leave a range of possible counts. Here the range
-collapses to 932. The finite-sample correction gives
-`(932 + 1) / (1999 + 1) = 0.4665`.
+Daily returns are printed to nine decimals. Most summaries use six. With
+positive wealth, the growth factor between any two dates is nondecreasing
+in each return. Moving every return by half a rounding unit in either
+direction bounds compound growth and peak-to-trough losses. The verifier
+also propagates rounding through volatility, ratios and total cost.
 
-A pass covers the checks performed. The CLI lists `skipped_checks` when
-rounding limits a ratio or statistic, including sample dispersion at or
-below `1e-8` or drawdown indistinguishable from zero. See `outside_scope`
-for unavailable source checks and omitted evidence. The verifier does
-not regenerate the original draws or confidence intervals, validate
-graphics, authenticate a supplied receipt or establish data availability.
+### How many draws beat the strategy?
 
-With `--input`, provide UTF-8 CSV with `date`, `Mkt_RF` and `RF`, decimal
-daily returns and dates in `YYYY-MM-DD` or `YYYY/MM/DD` format. The verifier
-checks the digest, column list, sample endpoints and evaluation dates,
-recalculates the static allocation from pre-2017 data, reconstructs the
-initial position carried from calibration and checks the observed statistics
-for 21, 42, 63 and 126 sessions. `declared_reference_digest` is a comparison
-of identifiers. Only `source_replayed` indicates that a CSV was provided.
-The v1 generator's fixed publisher and chart text apply only to the reference
-snapshot. Use `replay-test` for synthetic checks.
+For this ledger, rounding leaves only one possible count. Of the 1,999
+stored bootstrap maxima, 932 equaled or exceeded the observed score.
+The finite-sample adjustment gives `(932 + 1) / (1999 + 1) = 0.4665`.
+
+The original test floors both the score and simulated maxima at zero.
+A score of exactly zero counts all draws. A printed zero could have been
+slightly positive. When the available precision leaves room for different
+counts, the verifier reports the range.
+
+With the corresponding factor CSV available, repeat the calculation from
+the input. The [reproduction guide](reproducibility.md) covers the
+checkout, numerical edge cases and optional comparisons.
+
+```bash
+python -m microalpha verify docs/assets/market_case \
+  --input data/factors/ff5_mom_daily.csv --resample-seed 20260715
+```
+
+The UTF-8 input must include `date`, `Mkt_RF` and `RF`. Use decimal daily
+returns and `YYYY-MM-DD` or `YYYY/MM/DD` dates. With just `--input` the
+verifier checks the digest and schema, recalibrates the static weight
+from pre-2017 data, reconstructs the initial position and checks the
+observed scores for all four lookbacks. Look for `source_replayed`.
+
+Adding `--resample-seed` checks the maxima in order, the count before
+rounding and the four endpoints of the original confidence intervals.
+The receipt omits the seed. The example tests the generator's default,
+20260715. A match shows that this seed reproduces the published numbers.
+
+Read `skipped_checks` and `outside_scope` for every run. The checks cannot
+authenticate the receipt, date a data release or validate the chart text.
+The publisher and labels in the frozen report apply to the reference
+snapshot alone.
 
 ## The clock is part of the model
 
 For session `t`, the volatility estimate includes returns only through the
 close of `t`. The target is shifted by one full observation and becomes the
 executed exposure on `t+1`. The tracked daily ledger records both
-`signal_available_date` and execution `date`; the verifier rejects any row
+`signal_available_date` and execution `date`. The verifier rejects any row
 where the first is not strictly earlier than the second. These are modeled
 observation dates. The historical factor snapshot does not establish when
 an investor could have obtained point-in-time vintages or entered at the
@@ -133,74 +146,55 @@ net(t)   = gross(t) - commission(t) - half_spread(t) - impact(t)
 No date-`t` return can alter date-`t` exposure. The serialized cost identity
 must reconcile within `5e-9`—less than 0.00005 bp—on every clean reproduction.
 
-## Portfolio and cost controls
+## How the comparison charges for trading
 
-- exposure is long/cash, volatility-scaled, and capped at 1.5×;
-- a static 0.625× market exposure—estimated only in 2010–2016—is the primary
-  risk-matched baseline;
-- the unscaled market is the economic opportunity-cost baseline;
-- weight changes are target-position deltas, not repeated full-size orders;
-- the transparent $1 million liquidity scenario charges 0.35 bp commission,
-  0.50 bp half-spread, and square-root impact against $20 billion assumed ADV;
-- a separately reported 5×-cost stress preserves the result boundary;
-- annualized turnover is 7.13× and modeled annual cost is 6.2 bp.
+The target can borrow at RF up to 1.5× market exposure. The static
+portfolio holds about 62.5% in the market and the rest in cash. Its
+weight was chosen using 2010–2016 data to aim for the same risk level.
+Realized volatility differs across the two portfolios. The unscaled
+market shows the cost of giving up exposure.
 
-The fixed comparison is calibrated to the same ex ante target. Its realized
-volatility differs from the strategy's. The simulation charges changes in
-target weights, ignores weight drift and treats both benchmarks as frictionless.
-Leverage is funded at RF. These assumptions limit execution and capacity claims.
+Costs apply to changes in target weight. The model ignores weight drift
+and gives both benchmarks frictionless execution. For a $1 million
+portfolio it charges 0.35 basis points in commission, 0.50 in half-spread
+and square-root impact with assumed average daily volume of $20 billion.
+Annual turnover of 7.13× costs 6.2 basis points a year in this model.
+The [original report](assets/market_case/metrics.json) also shows five
+times the modeled cost.
 
-## Walk-forward and selection discipline
+## What counts as a year?
 
-Every calendar year from 2017 through 2025 is emitted as a fold. The primary
-21-session specification is fixed; 42-, 63-, and 126-session variants are all
-disclosed and evaluated together against the static risk-matched baseline.
-Candidate differentials are null-centered, and every bootstrap draw uses the
-same resampled dates for every candidate.
+Each row in the [annual table](assets/market_case/folds.csv) summarizes
+part of the same path. The last year ends in September. The primary
+lookback stays at 21 sessions. For the selection test, the 42-, 63- and
+126-session alternatives enter alongside it. Each candidate's return
+minus the static return is centered under the null. The same dates are
+resampled for every candidate.
 
-The v0.3 interval for the primary zero-hurdle ratio is stored in
-[`metrics.json`](assets/market_case/metrics.json), and the full max-statistic
-distribution is stored in
-[`selection.json`](assets/market_case/selection.json). Nothing is promoted
-because it wins a chart.
+The separate [rolling simulator](leakage-safety.md) starts new accounts
+in different windows. Its historical output has a cash reset error. The
+annual summaries here do not restart the portfolio.
 
 ## Data lineage
 
-![Source, clock, cost, inference, and artifact lineage](assets/market_case/data_lineage.svg)
+[![Source, clock, cost, inference, and artifact lineage](assets/market_case/data_lineage.svg)](assets/market_case/data_lineage.svg)
 
-The input is the repository's tracked daily Fama–French factor snapshot,
-published by the Kenneth R. French Data Library and previously acquired through
-the project's research workflow. The data manifest records:
+The study uses a daily factor snapshot from the Kenneth R. French Data
+Library. The [manifest](assets/market_case/data_manifest.json) identifies
+the source, units, availability assumption and digest for 3,960 rows from
+4 January 2010 through 30 September 2025. A factor return cannot establish
+tradable prices, stock-level survivorship or capacity. The study uses no
+restricted confirmation data.
 
-- publisher and canonical source URL;
-- exact local logical path and SHA-256;
-- 3,960 rows from 2010-01-04 through 2025-09-30;
-- schema, decimal-return units, availability rule, and survivorship boundary.
+## Rebuild the interval chart
 
-This study uses a published research factor, not a dynamic list of surviving
-stocks. It makes no firm-level survivorship, investability, or capacity claim.
-The sealed 2023–2025 CRSP confirmation set is not read.
-
-## Reproduce and verify
-
-```bash
-python -m pip install .
-python -m microalpha market-demo
-python -m microalpha verify docs/assets/market_case
-git diff --exit-code -- docs/assets/market_case
-```
-
-The command is offline and deterministic. It regenerates the report, daily
-ledger, fold table, source manifest, selection distribution, JSON schema, SVGs,
-and receipt. The current receipt SHA-256 is
-`ee8fd20013c3469809c0b4054d61fa85db5eafe62de0551548c5595427bca1d1`.
-
-To regenerate the interval plot from the checked results, run the following
-from the repository root. The chart reads the summary and checks the
-reference receipt. It never reads the daily returns.
+The [reproduction guide](reproducibility.md) shows how to regenerate the
+reports in a scratch directory and compare all fifteen files. The plotting
+script below reads the checked summary and verifies the reference receipt
+before drawing the intervals.
 
 ```bash
-python -m microalpha verify docs/assets/market_case | python scripts/plot_market_replay.py > replay.svg
+python -m microalpha verify docs/assets/market_case --require-market | python scripts/plot_market_replay.py > replay.svg
 cmp replay.svg docs/assets/replay_intervals.svg
 ```
 
@@ -210,7 +204,7 @@ cmp replay.svg docs/assets/replay_intervals.svg
 | --- | --- |
 | [`metrics.json`](assets/market_case/metrics.json) | Baselines, uncertainty, costs, and claim layers |
 | [`daily.csv`](assets/market_case/daily.csv) | Decision/fill clocks, weights, costs, and returns |
-| [`folds.csv`](assets/market_case/folds.csv) | Annual walk-forward outcomes |
+| [`folds.csv`](assets/market_case/folds.csv) | Calendar-year summaries of one path |
 | [`selection.json`](assets/market_case/selection.json) | Every tried lookback and corrected inference |
 | [`data_manifest.json`](assets/market_case/data_manifest.json) | Source, hash, schema, dates, and boundaries |
 | [`artifact_schema.json`](assets/market_case/artifact_schema.json) | Required files, keys, and columns |
@@ -219,8 +213,8 @@ cmp replay.svg docs/assets/replay_intervals.svg
 ## Interpretation
 
 Codex implemented and tested the independent verifier and wrote the replay
-analysis. A separate Codex review found false passes for zero-threshold
-p-values and altered report summaries. Regression tests cover those cases.
+analysis. A separate Codex review found false passes for exact zero
+thresholds and altered report summaries. Regression tests cover those cases.
 
 The released receipt and original generator remain unchanged. The replay adds
 an independent check of the historical arithmetic. It cannot establish an

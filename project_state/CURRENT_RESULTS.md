@@ -9,6 +9,21 @@ commands:
 
 # Current Results
 
+## December 2026 review
+
+**Keep the historical rolling and flagship examples below out of
+performance comparisons.** The [timing review](../docs/leakage-safety.md)
+documents a cash restart, overlapping dates, an early universe snapshot
+and a training grid with no score separation.
+
+The separate [market replay](../docs/market-case.md) checked 2,198 daily
+observations. With the original factor input and default seed assumption,
+it reproduced all 1,999 maxima in order, 932 exceedances and four interval
+endpoints. The corrected selection p-value remains 0.4665. The paired
+15-session interval for the cash-relative Sharpe difference includes zero.
+
+# Historical results
+
 
 ## Sample bundle (README + artifacts)
 

@@ -1,65 +1,63 @@
 # Microalpha
 
-A backtest can reproduce its own mistakes. Microalpha records the decisions,
-orders and costs in a daily ledger so a second implementation can check them.
+On Thursday a model asks for 77% market exposure. On Friday the ledger
+says 141%. A checksum can tell you that the file survived a download.
+To find the trading error, you need Thursday’s decision.
 
-## How much risk did the strategy avoid?
+[Try all 16 edits](assets/replay.html) ·
+[Read the ledger](market-case.md) ·
+[Explore the drawdowns](https://mateobodon.com/work/microalpha)
 
-Over 2,198 sessions ending September 2025, the volatility target reduced
-maximum drawdown from 34.2% to 15.3% while returning 11.8% annualized,
-below the market's 15.1%. The historical report measured return relative
-to zero. Measured relative to cash, the strategy's Sharpe was 0.83 and
-both benchmarks scored 0.71. The paired 95% interval for the difference
-spans zero. The four-lookback test of differential return gave `p=0.4665`.
+## Try the checks
 
-![A gap of 0.122 with uncertainty on either side of zero at every block length](assets/replay_intervals.svg)
-
-## Check the result
-
-The synthetic replay challenges the verifier with incorrect exposures,
-costs and benchmark returns whose hashes match their receipts. It catches
-all 16 injected errors. The clean ledger passes.
+Start with a new Python environment. This example uses a POSIX shell
+and Python 3.12. The source supports 3.10–3.13. The namesake package on PyPI is an unrelated third-party project.
 
 ```bash
-git clone https://github.com/MateoBodon/microalpha.git
+git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
-git switch feat/ticket-100-market-audit
+git sparse-checkout set src scripts docs/assets/market_case docs/assets/audit_lab configs data/sample
+git checkout --detach 225fa689abb08fd8df77d008eb5c37942d20249a
+python3.12 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
 python -m microalpha replay-test
-python -m microalpha verify docs/assets/market_case
+python -m microalpha verify docs/assets/market_case --require-market
 ```
 
-Use this checkout for the new commands. Install from this repository because the namesake package on PyPI is an unrelated third-party project.
+The first command after installation makes a synthetic report, changes
+one entry at a time and updates its checksum. The original validator
+accepts all 16 edits. The replay catches every one. The second command
+reads an existing market report. See the [reproduction guide](reproducibility.md)
+to go from published rows to the original resampling experiment.
 
-[Inspect the real-data method, daily ledger, folds, source manifest, and
-receipt →](market-case.md)
+## What did taking less risk cost?
 
-## Can an audit spot a known error?
+Over 2,198 sessions ending in September 2025, the volatility target reduced
+the worst drawdown from 34.2% to 15.3%. It earned 11.8% annualized, below
+the market’s 15.1%. Against cash, its Sharpe was 0.83. Both benchmarks
+scored 0.71. The difference is small relative to its uncertainty.
 
-![Audit Lab paired results](assets/audit_lab/audit_lab.svg)
+[![Paired differences in excess Sharpe. All three intervals cross zero.](assets/replay_intervals.svg)](assets/replay_intervals.svg)
 
-Audit Lab injects data leakage, same-tick execution, omitted costs, and naive
-model selection into a deterministic known-ground-truth fixture. The safe path
-blocks or removes each failure, while a labeled positive control still passes.
+The [market study](market-case.md) uses a fixed rule and a separate
+annual summary. A [second test](market-case.md#how-many-draws-beat-the-strategy)
+replays the comparison across four lookbacks. Neither establishes alpha.
 
-```bash
-python -m microalpha audit-demo
-python -m microalpha verify docs/assets/audit_lab
-```
+## Choose an experiment
 
-All Audit Lab values are synthetic software-test outputs, never market or alpha
-claims.
+| If you want to… | Start with… |
+| --- | --- |
+| Find a mistake in a ledger | [Recorded trials](assets/replay.html) and [CLI examples](examples.md) |
+| See a model profit from data it could not have had | [Audit Lab](audit-lab.md) |
+| Trace an order through the simulator | [Architecture](architecture.md) and [timing checks](leakage-safety.md) |
+| Call the verifier from a program | [Python API](api.md) |
+| Understand what a pass means | [Reproducibility](reproducibility.md) and [limitations](limitations.md) |
 
-## Guide to the evidence
+**Keep the older rolling examples out of performance comparisons.**
+The [boundary diagnostic](examples.md#inspect-fold-boundaries) shows a
+cash restart that looked like a daily gain. The [research record](portfolio_evidence_2026-07-11.md)
+also preserves an earlier campaign in which six hypotheses failed their
+promotion tests and the confirmation period remained sealed.
 
-1. [Market Risk Case](market-case.md) — real data, baselines, costs, folds,
-   uncertainty, lineage, and honest inference.
-2. [Audit Lab](audit-lab.md) — known-ground-truth correctness fixtures.
-3. [Architecture](architecture.md) — event scheduling and component boundaries.
-4. [API](api.md) — portable CLI and Python extension points.
-5. [Reproducibility](reproducibility.md) — schemas, receipts, and clean-run gates.
-6. [Limitations](limitations.md) — what the system does not prove.
-
-The [licensed-data research case](portfolio_evidence_2026-07-11.md) documents a
-separate negative discovery campaign: six mechanisms failed frozen promotion
-gates while the 2023–2025 confirmation set remained sealed.
+OpenAI Codex implemented and tested the replay and prepared this guide.

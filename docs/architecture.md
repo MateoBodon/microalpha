@@ -1,66 +1,83 @@
 # Architecture
 
-Microalpha is event-driven so timing assumptions remain explicit and testable.
+Microalpha has three paths through the code. Pick the one that answers
+your question.
 
-![Market Risk Case lineage](assets/market_case/data_lineage.svg)
+| Question | Entry point | Evidence |
+| --- | --- | --- |
+| When does an order affect the portfolio? | `run` | Event simulation, trades and equity |
+| Do the synthetic controls expose known errors? | [Audit Lab](audit-lab.md) | Paired examples with deliberately injected mistakes |
+| Can a second implementation reconcile a daily ledger? | [Market Risk Case](market-case.md) | Recorded decisions, exposures, costs and annual results |
 
-![Audit lineage](assets/audit_lab/data_lineage.svg)
+The market generator computes its own daily paths. Replaying that ledger
+checks its recorded arithmetic. To test the broker or the strategy callback,
+use the event engine.
 
-## Event lifecycle
+## Follow one order
 
-```mermaid
-sequenceDiagram
-    participant D as Data handler
-    participant E as Engine clock
-    participant S as Strategy
-    participant P as Portfolio
-    participant X as Execution planner
-    participant B as Broker/materializer
+Call `run()` on `microalpha.engine.Engine(data, strategy, portfolio, broker, rng=None)`.
+The usual broker is `microalpha.broker.SimulatedBroker(executor)`. Its
+`plan` and `materialize` methods separate scheduling from filling.
 
-    D->>E: MarketEvent(t)
-    E->>P: mark current state at t
-    E->>B: materialize plans due at t
-    B->>P: FillEvent(t)
-    E->>S: observe state and market at t
-    S->>P: SignalEvent(t)
-    P->>X: OrderEvent(t)
-    X-->>E: ExecutionPlan(t+1, qty)
-    Note over E,P: No future price or state mutation occurs at t
+Suppose a strategy requests five shares on Monday. The next two events
+for that symbol arrive on Tuesday and Thursday. A two-slice TWAP plan
+assigns three shares to Tuesday and two to Thursday. Wednesday's event
+for another symbol cannot release Thursday's slice.
+
+1. The data handler streams a `MarketEvent`. `Engine` rejects a timestamp
+   earlier than its clock. Multiple symbols can share a timestamp.
+2. The portfolio marks its positions. The engine processes queued slices
+   matching both the symbol and the time. A fill updates the portfolio
+   before the strategy sees this event.
+3. The engine calls `strategy.on_market(event)`. Each returned `SignalEvent`
+   must have the current timestamp.
+4. `portfolio.on_signal(signal)` sizes orders using the current price,
+   positions and risk limits. The broker asks the executor to plan slices.
+5. The engine queues future plans. A slice due on the current event can
+   fill immediately if the executor permits it. A plan dated before the
+   event raises `LookaheadError`.
+
+The schedule uses the timestamps available in the data handler. With
+fewer future events, TWAP divides the quantity among the remaining ones.
+With none, it returns an empty plan. Execution can still reject a planned
+slice when the event arrives.
+
+## Inspect the schedule
+
+The bundled ALFA sample lets you check the split without filling an order.
+Run this from the repository root.
+
+```python
+from pathlib import Path
+
+from microalpha.data import CsvDataHandler
+from microalpha.events import OrderEvent
+from microalpha.execution import TWAP
+
+data = CsvDataHandler(Path("data/sample/prices"), "ALFA", mode="exact")
+event = next(data.stream())
+order = OrderEvent(event.timestamp, event.symbol, qty=5, side="BUY")
+plans = TWAP(data, slices=2).plan(order, event.timestamp)
+assert [plan.qty for plan in plans] == [3, 2]
+assert event.timestamp < plans[0].timestamp < plans[1].timestamp
+assert all(plan.prepared_fill is None for plan in plans)
 ```
 
-The built-in market-data executors plan timestamps and quantities without
-reading future prices or volumes. When the matching symbol and timestamp arrive,
-the broker materializes the slice using information available at that event.
-TWAP and implementation-shortfall schedules are fixed ex ante. The safe VWAP
-path uses equal ex-ante slices until an explicit historical volume profile is
-provided; it never sizes from realized future volume.
+The standard market-data planners defer price lookup until the due event.
+`VWAP.plan` also splits quantities evenly. Its direct `execute` method
+can use realized future volumes for an offline comparison. Keep that
+method out of trading decisions. The order-book simulator is a separate
+case. It can match against the current book and defer applying the fill.
 
-Signals may specify `target_weight`, which the portfolio translates into the
-delta between current and desired notional. Repeating the same target therefore
-does not create a second full-size order; resizing, closing, and flipping remain
-explicit. The legacy `weight` field retains its historical full-order sizing
-behavior for compatibility.
+## Rebalance from filled holdings
 
-## Component boundaries
+A signal with `meta={"target_weight": 0.2}` and no explicit `qty` requests
+a position worth 20% of equity. With equity of 1,000 and a price of 20,
+the target is ten shares. Holding six calls for a buy of four before risk
+limits. Holding ten calls for no order.
 
-| Component | Owns | Must not own |
-| --- | --- | --- |
-| Data handler | ordered observations and availability metadata | strategy selection |
-| Strategy | signals at the current event | fills or future prices |
-| Portfolio | sizing, cash, positions, exposure, turnover, risk | market-data revision logic |
-| Execution planner | timestamps and slice quantities | future observed price/volume |
-| Broker/materializer | fill at a due event | model selection |
-| Walk-forward evaluator | train/test/holdout isolation | post-hoc strategy mutation |
-| Evidence layer | schemas, hashes, reports, claim gate | reconstructing missing facts from prose |
-
-## Statistical control
-
-`centered_max_statistic_test` accepts an aligned candidate-return matrix and an
-explicit benchmark series. It computes candidate-minus-benchmark statistics,
-recenters all differentials under the null, and synchronously resamples rows.
-This is the selection correction used by Audit Lab, the public Market Risk
-Case, and walk-forward grid evaluation.
-
-The older relative "best versus other candidates" SPA interpretation is not a
-claim that any model beats a benchmark. Public claims use the explicit
-benchmark-differential test.
+The calculation uses filled positions. Outstanding slices can still change
+that position, so account for pending orders before repeating a target.
+The older `weight` field sizes an order directly. See the [API guide](api.md)
+for feature availability checks and the [examples](examples.md) for a run
+you can inspect.

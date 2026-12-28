@@ -19,6 +19,12 @@ comparison from a different selection test. For that test, 932 of the
 1,999 recorded maxima meet or exceed the observed statistic. Including
 the observed result gives 933/2,000 or 0.4665. Neither test establishes alpha.
 
+Try [changing an exposure](assets/replay.html) to see why a checksum
+alone misses a trading mistake. For a deeper check, [regenerate the
+draws](reproducibility.md). With the original factor input and an
+explicit seed assumption, the replay matches all 1,999 maxima in order
+and all four endpoints of two historical intervals.
+
 ## A separate software test
 
 [Audit Lab](audit-lab.md) shows how a backtest can exploit revised data,

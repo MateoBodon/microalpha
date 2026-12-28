@@ -1,9 +1,12 @@
 site_name: Microalpha
 site_url: https://mateobodon.github.io/microalpha
+extra_css:
+  - assets/reading.css
 theme:
   name: material
+  font: false
   features:
-    - navigation.instant
+    - content.code.copy
     - navigation.sections
 nav:
   - Home: index.md
@@ -13,11 +16,11 @@ nav:
   - API & CLI: api.md
   - Examples: examples.md
   - Reproducibility: reproducibility.md
-  - Leakage Safety: leakage-safety.md
+  - Timing and leakage: leakage-safety.md
   - Benchmarks: benchmarks.md
   - Limitations: limitations.md
   - Research case study: portfolio_evidence_2026-07-11.md
-  - Portfolio impact brief: PORTFOLIO_IMPACT_BRIEF.md
+  - Market study in brief: PORTFOLIO_IMPACT_BRIEF.md
   - Licensed-data research:
       - Data policy: wrds.md
       - Strategy specification: flagship_momentum_wrds.md

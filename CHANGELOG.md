@@ -9,7 +9,11 @@ All notable changes to this project will be documented in this file. The format 
 - Distinguished v0.3 total-return ratios from daily cash-relative Sharpe.
   Reported paired uncertainty and retained the original market-case receipt.
 - Checked all five path summaries, annual folds and cost assumptions. Enforced
-  p = 1 at a zero selection threshold and exposed skips in the verifier output.
+  p = 1 at an exact zero threshold and distinguished a rounded zero.
+- Added `verify --require-market`, optional `--input` with `--resample-seed`,
+  and an interactive guide to the 16 edits from `replay-test --details`.
+- Updated the source installation and API examples. Flagged date overlap,
+  balance resets and signal timing in the historical rolling examples.
 
 ## [0.3.0] - 2026-07-15
 
