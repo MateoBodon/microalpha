@@ -18,7 +18,13 @@ def draw(report: dict) -> str:
     if report["status"] != "pass" or report["receipt_sha256"] != expected:
         raise ValueError("Supply the verified v0.3 market case")
     info = report["replay"]
-    if info["independent_decision_windows"] != 2198:
+    # The ledger has 2,198 sessions. Without the input snapshot, the
+    # first 20 rolling decisions depend on dates outside that ledger.
+    expected_windows = 2198 if info["source_replayed"] else 2178
+    if (
+        info["observations"] != 2198
+        or info["independent_decision_windows"] != expected_windows
+    ):
         raise ValueError("Review the sample dates before plotting")
     estimates = info["excess_sharpe"]
     delta = estimates["strategy_net"] - estimates["market"]

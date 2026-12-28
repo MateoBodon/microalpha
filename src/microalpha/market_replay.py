@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from .market_summary import verify_summaries
+from .replay_draws import _scores, _v1_paths, replay_draws
 
 # Public input fingerprint recorded in docs/assets/market_case/data_manifest.json.
 _REFERENCE = "61b7167569a7fbf86a5b1ac1e3b6a6d2843eccf72f88be33c99d2d9c0fe1fc71"  # pragma: allowlist secret
@@ -136,6 +137,12 @@ def _comparison(daily: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def _strictly_negative(scores: dict[str, float]) -> bool:
+    # Python preserves the sign when a tiny negative rounds to -0.0.
+    # A single unsigned zero, in contrast, can hide a positive score.
+    return all(math.copysign(1.0, score) < 0 for score in scores.values())
+
+
 def _selection(
     root: Path, metrics: dict[str, Any], daily: pd.DataFrame, skipped: list[str]
 ) -> tuple[dict[str, float], dict[str, Any]]:
@@ -167,6 +174,7 @@ def _selection(
         and selection["num_bootstrap"] == 1999
         and np.isfinite(values).all()
         and (values >= 0).all()
+        and all(round(float(x), 6) == x for x in distribution)
         and all(
             type(x) in (float, int) and math.isfinite(x)
             for x in [
@@ -177,18 +185,21 @@ def _selection(
         ),
         "selection distribution",
     )
+    _require(
+        all(round(x, 12) == x for x in stats.values()), "selection statistic precision"
+    )
     observed = max(0.0, max(stats.values()))
     _require(selection["observed_statistic"] == observed, "max statistic")
     _require(
         stats[selection["best_candidate"]] == max(stats.values()), "best candidate"
     )
-    # Both statistics and maxima have a zero floor. Even rounded zeros
-    # necessarily exceed or equal an observed zero under the v1 >= rule.
-    # For positive thresholds allow for six- and twelve-decimal rounding.
-    if observed == 0:
+    # The generator counts ties *before* it rounds scores to twelve
+    # decimals and simulated maxima to six. A strictly negative best
+    # score proves the zero floor bound. A printed zero need not.
+    margin = 5e-7 + 5.01e-13
+    if _strictly_negative(stats):
         minimum = maximum = len(values)
     else:
-        margin = 5e-7 + 5.01e-13
         minimum = int(np.count_nonzero(values >= observed + margin))
         maximum = int(np.count_nonzero(values >= observed - margin))
     p = selection["p_value"]
@@ -198,6 +209,10 @@ def _selection(
         p == (1 + count) / 2000 and minimum <= count <= maximum,
         "selection p-value",
     )
+    if observed == 0 and not values.any():
+        # Neither a positive threshold nor a single positive draw is
+        # visible. Do not certify a claim of strict separation here.
+        _require(p == 1, "selection p-value unsupported by all-zero draws")
     delta = (daily.strategy_net - daily.static_risk_matched).to_numpy(float)
     sigma = np.std(delta, ddof=1)
     if sigma > 1e-8:
@@ -223,7 +238,9 @@ def _source_replay(
     daily: pd.DataFrame,
     static: float,
     stats: dict[str, float],
-) -> None:
+    skipped: list[str],
+) -> tuple[bool, bytes]:
+    """Check four rules and pass the same verified bytes to optional seeded replay."""
     raw = source.read_bytes()
     _require(
         hashlib.sha256(raw).hexdigest() == manifest["snapshot_sha256"], "input hash"
@@ -290,20 +307,51 @@ def _source_replay(
     _check("source exposure", daily.executed_weight, w[1:-1])
     _check("source turnover", daily.turnover, np.abs(np.diff(w[:-1])))
     # All four observed candidate statistics can be independently reconstructed.
-    for n in (21, 42, 63, 126):
+    zero_differentials = True
+    ordered: np.ndarray | None = None
+    for column, n in enumerate((21, 42, 63, 126)):
         history = np.lib.stride_tricks.sliding_window_view(np.asarray(factors), n)
         trailing = history[split - 1 - n : -1]
         exposure = 0.1 / np.maximum(trailing.std(axis=1) * math.sqrt(252), 0.1 / 1.5)
         orders = np.abs(np.diff(exposure))
         costs = orders * (0.000085 + 0.001 * np.sqrt(orders / 20000))
-        delta = (exposure[1:] - weight) * np.asarray(factors[split:]) - costs
+        market = np.asarray(factors[split:])
+        # Exact structural identity only. No tolerance can turn a small
+        # positive statistic into a known tie. Different weights earn the
+        # same return when the excess market return and turnover are zero.
+        if orders.any() or not np.all((exposure[1:] == weight) | (market == 0)):
+            zero_differentials = False
+        delta = (exposure[1:] - weight) * market - costs
         sigma = delta.std(ddof=1)
         t = math.sqrt(len(delta)) * delta.mean() / sigma if sigma > 0 else 0
-        _check(f"source lookback_{n}", stats[f"lookback_{n}"], t, 1e-7)
+        field = f"lookback_{n}"
+        if sigma <= 1e-8 and (sigma > 0 or stats[field] != 0):
+            # Very similar portfolios can differ by much less than a ledger
+            # unit. Subtracting their returns before standardizing can amplify
+            # one ulp. Compare the daily gaps and the stored v1 statistic
+            # separately, without relaxing the regular score tolerance.
+            if ordered is None:
+                ordered, _ = _v1_paths(raw, len(daily))
+            _check(
+                f"source {field} gaps", ordered[:, column], delta, np.finfo(float).eps
+            )
+            exact = round(float(_scores(ordered)[column]), 12)
+            _require(stats[field] == exact, f"source {field} ordered statistic")
+            skipped.append(
+                f"source {field}: low dispersion precludes the independent ratio. "
+                "Checked daily differences and the v1 calculation order."
+            )
+        else:
+            _check(f"source {field}", stats[field], t, 1e-7)
+    return zero_differentials, raw
 
 
 def replay_market(
-    root: Path, receipt: dict[str, Any], source: Path | None = None
+    root: Path,
+    receipt: dict[str, Any],
+    source: Path | None = None,
+    *,
+    resample_seed: int | None = None,
 ) -> dict[str, Any]:
     """Verify v1 ledger semantics, with optional exact calibration-source replay."""
     _require(set(receipt["artifacts"]) == _FILES, "incomplete artifact list")
@@ -397,8 +445,30 @@ def replay_market(
     )
     skipped: list[str] = []
     stats, selection = _selection(root, metrics, daily, skipped)
-    if source is not None:
-        _source_replay(source, manifest, daily, static, stats)
+    rebuilt = (
+        _source_replay(source, manifest, daily, static, stats, skipped)
+        if source is not None
+        else None
+    )
+    if rebuilt is not None and rebuilt[0]:
+        # All paths have identical returns and no turnover.
+        # Every differential and resampled maximum is identically zero.
+        draws = selection["draws"]
+        _require(
+            all(score == 0 for score in stats.values())
+            and selection["implied_exceedances"] == draws
+            and selection["possible_exceedances"][0] == 0,
+            "selection p-value or distribution for identical returns",
+        )
+        selection["possible_exceedances"] = [draws, draws]
+    elif (
+        resample_seed is None
+        and max(stats.values()) == 0
+        and not _strictly_negative(stats)
+    ):
+        skipped.append(
+            "exact selection count: a printed zero can conceal a positive threshold"
+        )
     m = daily.mkt_rf.to_numpy(float)
     _require(np.max(np.abs(m)) <= 0.25, "market factor units")
     rf = daily.rf.to_numpy(float)
@@ -453,10 +523,25 @@ def replay_market(
     folds = pd.read_csv(root / "folds.csv")
     verify_summaries(daily, metrics, folds, skipped)
     omitted = [
-        "regeneration of selection draws and original confidence intervals",
         "publisher identity, source availability and executable prices",
         "generator provenance, narrative claims and graphics",
     ]
+    seeded = {}
+    if resample_seed is not None:
+        _require(rebuilt is not None, "seeded replay requires an input file")
+        assert rebuilt is not None
+        seeded["resampling"] = replay_draws(
+            raw=rebuilt[1],
+            n=len(daily),
+            seed=resample_seed,
+            selection=json.loads((root / "selection.json").read_bytes()),
+            uncertainty=metrics["uncertainty"],
+        )
+        omitted.append("choice of original seed and raw unrounded generator draws")
+    else:
+        omitted.insert(
+            0, "regeneration of selection draws and original confidence intervals"
+        )
     if source is None:
         omitted.extend(
             [
@@ -474,7 +559,8 @@ def replay_market(
         "declared_reference_digest": manifest["snapshot_sha256"] == _REFERENCE,
         "source_replayed": source is not None,
         "candidate_statistics_from_source": len(stats) if source else 0,
-        "selection_draws_regenerated": False,
+        "selection_draws_regenerated": resample_seed is not None,
+        **seeded,
         "independent_decision_windows": len(daily) if source else len(daily) - 20,
         "independent_fill_windows": len(daily) if source else len(daily) - 21,
         "independent_turnover_pairs": len(daily) if source else len(daily) - 22,

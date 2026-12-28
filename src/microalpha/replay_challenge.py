@@ -30,7 +30,7 @@ def synthetic_factors(output: Path) -> None:
                 )
 
 
-def challenge() -> dict[str, object]:
+def challenge(*, details: bool = False) -> dict[str, object]:
     """Model a faulty generator, not just post-generation byte corruption."""
     faults = {
         "executed_weight": 1.41,
@@ -62,6 +62,12 @@ def challenge() -> dict[str, object]:
         with ledger.open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))
         row = rows[44].copy()
+        original_window = rows[35:45]
+        trace: list[dict[str, str | bool]] = []
+        if details:
+            # Both checks see the same unmodified report as the control.
+            validate_market_case_artifacts(root)
+            verify_artifact_dir(root, require_market=True)
         original_rejections = []
         new_rejections = []
         for field, value in faults.items():
@@ -78,17 +84,30 @@ def challenge() -> dict[str, object]:
                 validate_market_case_artifacts(root)
             except ValueError:
                 original_rejections.append(field)
+            reason = ""
             try:
-                verify_artifact_dir(root)
+                verify_artifact_dir(root, require_market=True)
             except ValueError as exc:
                 if not str(exc).startswith("market replay:"):
                     raise
                 new_rejections.append(field)
+                reason = str(exc).removeprefix("market replay: ")
+            if details:
+                trace.append(
+                    {
+                        "field": field,
+                        "original": row[field],
+                        "altered": rows[44][field],
+                        "v1_rejected": field in original_rejections,
+                        "replay_rejected": field in new_rejections,
+                        "first_disagreement": reason,
+                    }
+                )
         if set(new_rejections) != set(faults):
             raise RuntimeError(
                 f"missed faults: {sorted(set(faults) - set(new_rejections))}"
             )
-        return {
+        summary: dict[str, object] = {
             "fixture": "synthetic_weekdays_2015_2018",
             "clean_source_replay": clean["status"],
             "observations": len(rows),
@@ -97,3 +116,9 @@ def challenge() -> dict[str, object]:
             "public_verifier_rejections": len(new_rejections),
             "rejected_fields": new_rejections,
         }
+
+        if details:
+            summary.update(
+                session=row["date"], original_window=original_window, cases=trace
+            )
+        return summary

@@ -357,3 +357,355 @@ def test_v1_summary_excludes_initial_wealth_and_reports_low_dispersion():
         skipped,
     )
     assert any(item.startswith("flat.sharpe: low dispersion") for item in skipped)
+
+
+@pytest.mark.parametrize("version", ["unsupported", "microalpha.audit-lab.v1"])
+@pytest.mark.parametrize("graphics", [False, True])
+def test_market_case_cannot_fall_back_to_hashes(fixture, tmp_path, version, graphics):
+    folder, _ = fixture
+    root = shutil.copytree(folder, tmp_path / "report")
+    ledger = pd.read_csv(root / "daily.csv")
+    ledger.loc[7, "commission"] = 0.017
+    ledger.to_csv(root / "daily.csv", index=False)
+    _bind(root, "daily.csv")
+    receipt = root / "receipt.json"
+    doc = json.loads(receipt.read_bytes())
+    doc["schema_version"] = version
+    if not graphics:
+        for name in ("market_case.svg", "equity_drawdown.svg"):
+            (root / name).unlink()
+            del doc["artifacts"][name]
+    receipt.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="market case schema"):
+        verify_artifact_dir(root)
+
+
+def test_partial_market_receipt_uses_files_as_well_as_names(fixture, tmp_path):
+    folder, _ = fixture
+    root = shutil.copytree(folder, tmp_path / "report")
+    receipt = root / "receipt.json"
+    doc = json.loads(receipt.read_bytes())
+    doc["schema_version"] = "example.v1"
+    doc["artifacts"] = {"data_lineage.svg": doc["artifacts"]["data_lineage.svg"]}
+    for path in root.glob("*.svg"):
+        if path.name != "data_lineage.svg":
+            path.unlink()
+    receipt.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="market case schema"):
+        verify_artifact_dir(root)
+
+
+def test_generic_receipt_names_the_scope(tmp_path):
+    data = b"a generic report"
+    (tmp_path / "report.txt").write_bytes(data)
+    doc = {
+        "schema_version": "example.v1",
+        "artifacts": {"report.txt": hashlib.sha256(data).hexdigest()},
+    }
+    (tmp_path / "receipt.json").write_text(json.dumps(doc))
+    result = verify_artifact_dir(tmp_path)
+    assert result["status"] == "pass"
+    assert result["verification_scope"] == "receipt_hashes_only"
+    assert "replay" not in result
+    with pytest.raises(ValueError, match="market case schema"):
+        verify_artifact_dir(tmp_path, require_market=True)
+    strict = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "microalpha",
+            "verify",
+            str(tmp_path),
+            "--require-market",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert strict.returncode != 0 and "market case schema" in strict.stderr
+
+
+def test_cli_can_require_the_market_replay(fixture):
+    folder, _ = fixture
+    verified = subprocess.run(
+        [sys.executable, "-m", "microalpha", "verify", str(folder), "--require-market"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(verified.stdout)
+    assert payload["verification_scope"] == "market_replay"
+    assert payload["replay"]["observations"] == 521
+
+
+def test_draws_must_use_the_precision_assumed_by_the_bounds(fixture, tmp_path):
+    folder, _ = fixture
+    root = shutil.copytree(folder, tmp_path / "report")
+    draws = json.loads((root / "selection.json").read_bytes())["distribution"]
+    draws[0] += 1e-10
+    _change(root, "selection.json", "distribution", draws)
+    with pytest.raises(ValueError, match="selection distribution"):
+        verify_artifact_dir(root)
+
+
+def _near_zero_factors(source, last_return):
+    factors = pd.DataFrame(
+        {
+            "date": pd.bdate_range("2016-01-01", periods=252).append(
+                pd.bdate_range("2017-01-02", periods=252)
+            ),
+            "Mkt_RF": [0.02, -0.02] * 60 + [0.001, -0.001] * 192,
+            "RF": 0.0,
+        }
+    )
+    factors.loc[503, "Mkt_RF"] = last_return
+    factors.to_csv(source, index=False, float_format="%.15f")
+
+
+def test_printed_zero_can_be_a_positive_threshold(tmp_path):
+    # All four strategies reach the cap. The benchmark had a volatile
+    # calibration period and trades a smaller position. A tiny last-day
+    # change survives studentization but disappears in the reported score.
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, -0.000999999999996)
+    run_market_case(report, input_path=source)
+    saved = json.loads((report / "selection.json").read_bytes())
+    assert saved["observed_statistic"] == 0
+    assert 0 < saved["p_value"] < 1
+    positive = sum(x > 0 for x in saved["distribution"])
+    assert 0 < positive < 1999
+    for trusted in (None, source):
+        audit = verify_artifact_dir(report, input_path=trusted)["replay"]
+        assert audit["selection"]["possible_exceedances"] == [positive, 1999]
+        assert any("printed zero" in x for x in audit["skipped_checks"])
+    # Even the most favorable rounding cannot discard a printed positive.
+    bad = positive / 2000
+    _change(report, "selection.json", "p_value", bad)
+    _change(report, "metrics.json", "selection_control.p_value", bad)
+    with pytest.raises(ValueError, match="selection p-value"):
+        verify_artifact_dir(report)
+
+
+def test_signed_negative_zero_rules_out_positive_score(tmp_path):
+    # Reverse the last perturbation in the positive-threshold test.
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, -0.001000000000004)
+    run_market_case(report, input_path=source)
+    saved = json.loads((report / "selection.json").read_bytes())
+    assert saved["observed_statistic"] == 0 and saved["p_value"] == 1
+    assert all(
+        x == 0 and math.copysign(1, x) < 0
+        for x in saved["candidate_statistics"].values()
+    )
+    for trusted in (source, None):
+        result = verify_artifact_dir(report, input_path=trusted)["replay"]
+        assert result["selection"]["possible_exceedances"] == [1999, 1999]
+        assert not any("printed zero" in x for x in result["skipped_checks"])
+    wrong = (1 + sum(x > 0 for x in saved["distribution"])) / 2000
+    assert wrong < 1
+    _change(report, "selection.json", "p_value", wrong)
+    _change(report, "metrics.json", "selection_control.p_value", wrong)
+    for trusted in (source, None):
+        with pytest.raises(ValueError, match="selection p-value"):
+            verify_artifact_dir(report, input_path=trusted)
+
+
+def test_no_excess_market_move_can_make_different_weights_identical(tmp_path):
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, -0.001)
+    frame = pd.read_csv(source)
+    frame.loc[252:, "Mkt_RF"] = 0.0
+    frame["RF"] = [0.0001, -0.00005] * 252
+    frame.to_csv(source, index=False)
+    run_market_case(report, input_path=source)
+    ledger = pd.read_csv(report / "daily.csv")
+    assert (ledger["turnover"] == 0).all()
+    assert (ledger["strategy_net"] == ledger["static_risk_matched"]).all()
+    saved = json.loads((report / "selection.json").read_bytes())
+    assert saved["p_value"] == 1 and not any(saved["distribution"])
+    result = verify_artifact_dir(report, input_path=source)["replay"]
+    assert result["selection"]["possible_exceedances"] == [1999, 1999]
+    saved["distribution"][0] = 1.0
+    _change(report, "selection.json", "distribution", saved["distribution"])
+    _change(report, "selection.json", "p_value", 0.001)
+    _change(report, "metrics.json", "selection_control.p_value", 0.001)
+    with pytest.raises(ValueError, match="selection p-value"):
+        verify_artifact_dir(report, input_path=source)
+
+
+def test_reader_replays_the_recorded_trials():
+    """Each rendered edit has a clean source cell and an actual check outcome."""
+    import runpy
+    from pathlib import Path
+
+    run = subprocess.run(
+        [sys.executable, "-m", "microalpha", "replay-test", "--details"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    trace = json.loads(run.stdout)
+    assert trace["observations"] == 521
+    assert trace["clean_source_replay"] == "pass"
+    assert trace["session"] == "2017-03-03"
+    assert len(trace["cases"]) == 16
+    assert len(trace["original_window"]) == 10
+    for case in trace["cases"]:
+        assert case["original"] == trace["original_window"][-1][case["field"]]
+        assert case["altered"] != case["original"]
+        assert not case["v1_rejected"]
+        assert case["replay_rejected"] and case["first_disagreement"]
+    assert (
+        trace["original_window"][-2]["decision_weight"] == trace["cases"][0]["original"]
+    )
+    script = Path(__file__).resolve().parents[1] / "scripts" / "build_replay_reader.py"
+    build = runpy.run_path(str(script))["build"]
+    html = build(trace)
+    assert html.count('<th scope="row">') == 16
+    assert "{{" not in html
+    trace["cases"][-1]["replay_rejected"] = False
+    with pytest.raises(ValueError, match="inconsistent trial"):
+        build(trace)
+
+
+def test_seeded_source_replay_in_cli(fixture):
+    report, source = fixture
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "microalpha",
+            "verify",
+            str(report),
+            "--input",
+            str(source),
+            "--resample-seed",
+            "20260715",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    replay = json.loads(run.stdout)["replay"]
+    assert replay["selection_draws_regenerated"]
+    assert replay["resampling"] == {
+        "assumed_seed": 20260715,
+        "positive_threshold_printed_as_zero": False,
+        "ordered_maxima_matched": 1999,
+        "exceedances_before_rounding": replay["selection"]["implied_exceedances"],
+        "interval_resamples": 999,
+        "interval_endpoints_matched": 4,
+    }
+    assert "original seed" in " ".join(replay["outside_scope"])
+
+
+def test_unchanged_count_can_mask_a_reordered_distribution(fixture, tmp_path):
+    report, source = fixture
+    copied = shutil.copytree(report, tmp_path / "reordered")
+    old = json.loads((copied / "selection.json").read_bytes())
+    dist = old["distribution"]
+    other = next(i for i, x in enumerate(dist) if x != dist[0])
+    dist[0], dist[other] = dist[other], dist[0]
+    _change(copied, "selection.json", "distribution", dist)
+    result = verify_artifact_dir(copied, input_path=source)["replay"]
+    assert not result["selection_draws_regenerated"]
+    assert result["selection"]["reported_p_value"] == old["p_value"]
+    with pytest.raises(ValueError, match="seeded maximum differs at draw 0"):
+        verify_artifact_dir(copied, input_path=source, resample_seed=20260715)
+
+
+def test_seed_and_intervals_are_separate_checks(fixture, tmp_path):
+    report, source = fixture
+    with pytest.raises(ValueError, match="input file"):
+        verify_artifact_dir(report, resample_seed=20260715)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        verify_artifact_dir(report, input_path=source, resample_seed=-1)
+    with pytest.raises(ValueError, match="seeded maximum differs"):
+        verify_artifact_dir(report, input_path=source, resample_seed=20260716)
+    copied = shutil.copytree(report, tmp_path / "intervals")
+    _change(copied, "metrics.json", "uncertainty.sharpe_95_ci", [-0.5, 0.5])
+    assert verify_artifact_dir(copied, input_path=source)["status"] == "pass"
+    with pytest.raises(ValueError, match="uncertainty intervals"):
+        verify_artifact_dir(copied, input_path=source, resample_seed=20260715)
+
+
+def test_seeded_replay_uses_supplied_nondefault_seed(fixture, tmp_path):
+    _, source = fixture
+    report = tmp_path / "seeded"
+    run_market_case(report, input_path=source, seed=17)
+    result = verify_artifact_dir(report, input_path=source, resample_seed=17)["replay"]
+    assert result["resampling"]["assumed_seed"] == 17
+    with pytest.raises(ValueError, match="seeded maximum differs"):
+        verify_artifact_dir(report, input_path=source, resample_seed=20260715)
+
+
+@pytest.mark.parametrize("amplitude", [0.001, 0.0011])
+def test_seeded_replay_preserves_near_zero_reduction_order(tmp_path, amplitude):
+    # Three positive then three negative returns sum to zero in real arithmetic.
+    # v1 can retain a tiny positive raw score. Reversing one rounding step in
+    # calibration or summing one column at a time can change the tie count.
+    source, report = tmp_path / "symmetric.csv", tmp_path / "symmetric"
+    _near_zero_factors(source, -0.001)
+    frame = pd.read_csv(source)
+    frame.loc[252:, "Mkt_RF"] = ([amplitude] * 3 + [-amplitude] * 3) * 42
+    frame.to_csv(source, index=False, float_format="%.15f")
+    run_market_case(report, input_path=source)
+    stored = json.loads((report / "selection.json").read_bytes())
+    assert stored["observed_statistic"] == 0
+    replay = verify_artifact_dir(report, input_path=source, resample_seed=20260715)[
+        "replay"
+    ]
+    seed = replay["resampling"]
+    assert seed["positive_threshold_printed_as_zero"] == (stored["p_value"] < 1)
+    assert (
+        seed["exceedances_before_rounding"]
+        == replay["selection"]["implied_exceedances"]
+    )
+    assert not any("exact selection count" in s for s in replay["skipped_checks"])
+    wrong = 1.0 if stored["p_value"] < 1 else 0.9995
+    _change(report, "selection.json", "p_value", wrong)
+    _change(report, "metrics.json", "selection_control.p_value", wrong)
+    with pytest.raises(ValueError, match="seeded exceedance|selection p-value"):
+        verify_artifact_dir(report, input_path=source, resample_seed=20260715)
+
+
+def test_endpoints_at_the_sixth_decimal():
+    from microalpha.replay_draws import _bounds
+
+    # Algebraically equivalent interpolations can round to different endpoints.
+    sample = [0.001956] * 25 + [0.002026] * 974
+    assert _bounds(sample) == [
+        round(float(np.quantile(sample, p)), 6) for p in (0.025, 0.975)
+    ]
+
+
+def test_near_cap_compares_gaps_before_ill_conditioned_scores(tmp_path):
+    # Exposures agree to about ten decimal places, with a nonzero daily
+    # difference. The t statistic can move by several millionths just from
+    # choosing when to subtract the two rounded binary64 returns.
+    source, report = tmp_path / "cap.csv", tmp_path / "cap"
+    _near_zero_factors(source, -0.001)
+    frame = pd.read_csv(source)
+    a = 0.005982479809641
+    frame["Mkt_RF"] = [a, -a] * 60 + [0.001, -0.001] * 66 + [0.00105, -0.00095] * 126
+    frame.to_csv(source, index=False, float_format="%.15f")
+    run_market_case(report, input_path=source)
+    for seed in (None, 20260715):
+        result = verify_artifact_dir(report, input_path=source, resample_seed=seed)
+        replay = result["replay"]
+        assert (
+            sum(
+                "low dispersion precludes" in check
+                for check in replay["skipped_checks"]
+            )
+            == 4
+        )
+        assert replay["selection_draws_regenerated"] is (seed is not None)
+    # The smaller lookback remains the winner, so only the score check
+    # can detect this otherwise consistent edit to a secondary candidate.
+    saved = json.loads((report / "selection.json").read_bytes())
+    changed = round(saved["candidate_statistics"]["lookback_63"] - 0.0001, 12)
+    key = "candidate_statistics.lookback_63"
+    _change(report, "selection.json", key, changed)
+    _change(report, "metrics.json", "selection_control." + key, changed)
+    with pytest.raises(ValueError, match="source lookback_63 ordered statistic"):
+        verify_artifact_dir(report, input_path=source)

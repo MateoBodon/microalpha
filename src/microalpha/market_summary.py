@@ -43,7 +43,7 @@ def _within(
 
 def _growth(values: np.ndarray) -> tuple[float, float, float]:
     """Total, annualized and v1 drawdown for a path with positive wealth."""
-    logs = np.cumsum(np.log1p(values))
+    logs: np.ndarray = np.cumsum(np.log1p(values))
     # v1 begins at the first close. Every peak-to-trough growth factor
     # is a product of consecutive positive factors. Its minimum, like
     # terminal wealth, is nondecreasing in each daily return.
