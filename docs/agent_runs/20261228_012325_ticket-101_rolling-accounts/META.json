@@ -1,0 +1,33 @@
+{
+  "run_name": "20261228_012325_ticket-101_rolling-accounts",
+  "ticket_id": "ticket-101",
+  "started_at_utc": "2026-12-28T01:23:25Z",
+  "finished_at_utc": "2026-12-28T02:52:19Z",
+  "git_sha_before": "89a31f7ce2705893d5be9ab5c5fa48c9eb417af5",
+  "git_sha_after": "621d34b8607326e67466de60f88172ee02cb2535",
+  "branch_name": "feat/ticket-101-rolling-accounts",
+  "host_env_notes": "macOS arm64, Python 3.12. Source and first clean installation gates. Config hashes refer to the exact repository files.",
+  "dataset_id": "bundled-six-symbol-synthetic-panel",
+  "config_paths": [
+    "configs/flagship_sample.yaml",
+    "configs/wfv_flagship_sample.yaml",
+    "configs/wfv_flagship_sample_holdout.yaml"
+  ],
+  "config_sha256": {
+    "configs/flagship_sample.yaml": "72a31e1872f3a652b296d2e6bcbd312fddf678cced8deb96b63450dde831dfc0",
+    "configs/wfv_flagship_sample.yaml": "bef11205fb3e2c863871c54a84188381096077198148d8434ee1010578523ae1",
+    "configs/wfv_flagship_sample_holdout.yaml": "9297dd22ccba73934e90ab5fa7eb0badebec1c9d8951102df8a8ca02e936ec59"
+  },
+  "artifact_paths": [
+    "docs/assets/folds.html",
+    "docs/assets/fold-link.svg",
+    "docs/assets/last-fill.svg"
+  ],
+  "report_paths": [
+    "README.md",
+    "docs/rolling-accounts.md",
+    "docs/examples.md",
+    "docs/reproducibility.md"
+  ],
+  "web_sources": []
+}

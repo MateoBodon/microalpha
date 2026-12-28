@@ -120,4 +120,31 @@ market replay answer a different question.
 
 Both accept a YAML path and return a dictionary. The output override selects
 a parent directory. Pass the returned `artifacts_dir` to `report --artifact-dir`.
-See [Architecture](architecture.md) for order sizing and the execution clock.
+A fresh call reserves a new run directory. An incomplete simulation leaves
+`run_invalid` set in the manifest. Keep its files for diagnosis.
+
+The default single-run summary is `summary.md` inside that directory.
+For `linked_independent_folds_v1` the report writes `linked_report.md`
+and `linked_wealth.png`. It refuses a pooled bootstrap chart because the
+saved draws come from different training windows.
+
+| Rolling output | Meaning |
+| --- | --- |
+| `fold_id` | Zero-based index in the schedule |
+| `opening_cash` | Amount assigned to the account before its first mark |
+| `local_equity` | Current account value after fills and fees |
+| `returns` | Change from opening cash or the previous local mark |
+| `equity` | Linked wealth level scaled to the first account’s opening cash |
+| `trades.jsonl` | Signed quantities and cash in each local account |
+| `grid_returns.csv` | Training observations, with candidate, window and date identifiers |
+| `bootstrap.json` | Training maxima in order, located by `draw_offset` and `draw_count` in `reality_check.json` |
+
+In `metrics.json` for a single run, `bootstrap_nonpositive_share` gives the
+fraction of resampled Sharpe ratios at or below zero. The legacy key
+`bootstrap_p_value` remains for compatibility. That statistic has no
+adjustment for choosing among models.
+
+The monthly `rebalance_date` and `period_end` fields name the period.
+Use `decision_at`, `prices_through` and `snapshot_date` for the strict
+daily decision clock. See [Architecture](architecture.md) for sizing and
+[the worked example](examples.md#inspect-fold-boundaries) for returns.

@@ -13,6 +13,21 @@ The market generator computes its own daily paths. Replaying that ledger
 checks its recorded arithmetic. To test the broker or the strategy callback,
 use the event engine.
 
+## Two ways to account for time
+
+A [single run](examples.md#run-the-sample-portfolio) follows one book.
+A [rolling run](rolling-accounts.md) trains four candidates in each window
+of the example, selects from those training scores and resets both cash
+and inventory for the next test. The `FoldIndex` object compounds returns
+inside each account before moving to the next. It stores the original balances
+and the linked levels together.
+
+The strict daily path waits for the complete panel. It prices the carried
+shorts at today’s close, charges one day of borrowing, applies scheduled
+fills and records a mark. The strategy can then size orders. The
+[clock guide](leakage-safety.md) distinguishes the prices used to rank
+stocks from the close used to size a position.
+
 ## Follow one order
 
 Call `run()` on `microalpha.engine.Engine(data, strategy, portfolio, broker, rng=None)`.
@@ -31,8 +46,9 @@ for another symbol cannot release Thursday's slice.
    before the strategy sees this event.
 3. The engine calls `strategy.on_market(event)`. Each returned `SignalEvent`
    must have the current timestamp.
-4. `portfolio.on_signal(signal)` sizes orders using the current price,
-   positions and risk limits. The broker asks the executor to plan slices.
+4. The ordinary event path calls `portfolio.on_signal(signal)`. The
+   strict daily path sizes the batch with `daily_orders`. Both routes
+   pass accepted orders to the broker for scheduling.
 5. The engine queues future plans. A slice due on the current event can
    fill immediately if the executor permits it. A plan dated before the
    event raises `LookaheadError`.
@@ -75,6 +91,12 @@ A signal with `meta={"target_weight": 0.2}` and no explicit `qty` requests
 a position worth 20% of equity. With equity of 1,000 and a price of 20,
 the target is ten shares. Holding six calls for a buy of four before risk
 limits. Holding ten calls for no order.
+
+The daily planner reserves net, gross and turnover capacity at decision
+prices before issuing a batch. When a portfolio sector limit is set,
+a name keeps its slot until the exit fills. This is conservative. Two offsetting orders can fit
+together and still fail if either fill by itself would exceed the limit.
+Prices can change after the decision.
 
 The calculation uses filled positions. Outstanding slices can still change
 that position, so account for pending orders before repeating a target.

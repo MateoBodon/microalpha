@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>What counts as a return? · Microalpha</title>
+<style>
+:root {
+  --ink:#122f2f; --teal:#006b63; --clay:#a43c1c; --rule:#c4d1cb;
+  --paper:#faf9f4; --muted:#465f5a; --white:#fffffc; --mint:#e1eee9;
+  --violet:#5c4189; --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; padding:0 5vw; color:var(--ink); background:var(--paper); font:16px/1.52 system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main {max-width:1060px; margin:auto}
+h1,h2,h3,p,figure,dl,dd,ol {margin:0}
+p {max-width:70ch}
+h1,h2,h3,.lede,.big {font:normal 2rem/1.1 Georgia,serif; letter-spacing:-.035em; text-wrap:balance}
+h1 {font-size:clamp(2.7rem,5.7vw,4.8rem); margin:1.1rem 0 .75rem; line-height:1.03; letter-spacing:-.05em}
+h2 {font-size:clamp(1.92rem,3.55vw,2.9rem); margin:.45rem 0 .8rem}
+h3 {font-size:clamp(1.52rem,2.4vw,2rem)}
+.lede {font-size:clamp(1.16rem,1.8vw,1.4rem); line-height:1.47; max-width:762px; letter-spacing:0; margin-bottom:1.8rem; text-wrap:pretty}
+.big {font-size:clamp(2.2rem,4.2vw,3.2rem)}
+.small,.overline,label,dt {font:600 .74rem/1.45 var(--mono); letter-spacing:.06em; text-transform:uppercase}
+.small,dt {color:var(--muted)}
+.overline {color:var(--teal)}
+a {color:var(--teal); text-underline-offset:3px}
+.top,footer,.bar,.cluster,.switch,.legend,.pair,.ticket,.scrub {display:flex; align-items:center; justify-content:space-between; gap:.85rem}
+.top {border-top:3px solid var(--ink); padding:.8rem 0; margin-top:1.4rem; align-items:baseline}
+.top a {font-size:.92rem}
+button,select {font:inherit; font-weight:550; cursor:pointer; color:var(--ink); background:var(--white); border:1px solid #99b0a8; border-radius:5px; min-height:44px; min-width:44px; padding:.5rem .9rem}
+button {font-size:.95rem}
+select {min-width:0; max-width:100%; font-size:1rem}
+button:hover,select:hover {background-color:var(--mint)}
+button[aria-pressed="true"] {color:var(--white); background:var(--ink); border-color:var(--ink)}
+button:disabled {color:#8a9992; background:none; border-color:#cad4cf; cursor:default}
+:is(a,button,select,input,summary):focus-visible {outline:3px solid #905715; outline-offset:4px}
+.bar {border-block:1px solid var(--rule); padding:.95rem 0; flex-wrap:wrap}
+.cluster {justify-content:flex-start}
+.switch {gap:.35rem}
+.step {font-size:1.18rem; padding:.25rem .73rem}
+.grid {display:grid; grid-template-columns:minmax(0,1.9fr) minmax(288px,1fr); gap:3.6%; margin-top:1.5rem; align-items:start}
+.ledger {border-left:1px solid var(--rule); padding-left:10%; min-width:0}
+.pair {align-items:start; margin-bottom:1.35rem; gap:.6rem}
+.pair span {display:block}
+.pair .big {margin-top:.22rem}
+.red {color:var(--clay)}
+.green {color:var(--teal)}
+.purple {color:var(--violet)}
+svg {display:block; width:100%; height:260px; background:var(--white); border-block:1px solid var(--rule); font:12px system-ui,sans-serif; color:var(--muted)}
+svg text {fill:currentColor}
+svg path,svg line {vector-effect:non-scaling-stroke}
+#curve {cursor:crosshair}
+.legend {justify-content:flex-start; flex-wrap:wrap; gap:.42rem 1.15rem; font-size:.89rem; margin:.76rem 0 .56rem}
+.key {display:inline-flex; align-items:center; gap:.45rem; font-weight:600}
+.key:before {content:""; display:block; width:1.55rem; border-top:3px solid currentColor}
+.dash:before {border-top-style:dashed}
+.dot:before {border-top-style:dotted}
+.caption {font-size:.9rem; color:var(--muted); line-height:1.5}
+.ledger h3 {margin:.4rem 0 .8rem}
+.ticket {border-top:1px solid var(--rule); padding:.83rem 0; flex-wrap:wrap; align-items:baseline; gap:.25rem .85rem}
+.ticket dt {text-transform:none; letter-spacing:0; font:inherit; font-size:.93rem}
+.ticket dd {font-weight:600}
+.answer {margin:.75rem 0; font:1.14rem/1.48 Georgia,serif}
+.identity {background:var(--mint); padding:.9rem 1rem; border-left:3px solid var(--teal)}
+.identity span {display:block; font:600 1rem/1.55 var(--mono)}
+.identity .small {font-size:.72rem; line-height:1.45; margin-bottom:.24rem}
+.chapter {margin-top:2.75rem; border-top:2px solid var(--ink); padding-top:1.15rem}
+.twocol {display:grid; grid-template-columns:1fr 1.12fr; gap:5%; align-items:start}
+table {border-collapse:collapse; width:100%; font-size:.93rem}
+td,th {border-bottom:1px solid var(--rule); padding:.54rem .32rem; text-align:right; white-space:nowrap}
+th:first-child {text-align:left; padding-left:0}
+td:last-child,th:last-child {padding-right:0; color:var(--teal); font-weight:650}
+thead th {color:var(--muted); font-weight:550; font-size:.86rem; border-color:var(--ink)}
+tbody th {font-weight:450}
+tbody tr:hover,tbody tr.active {background-color:var(--mint)}
+tbody tr.active th {box-shadow:inset 3px 0 var(--teal); padding-left:.48rem}
+.note {margin:.85rem 0 0; font-size:.95rem}
+.paths {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:1.55rem 0; border-top:1px solid var(--rule)}
+.paths article {padding:1rem 8% 0 0}
+.paths article+article {padding-left:8%; border-left:1px solid var(--rule)}
+.paths article:last-child {padding-right:0}
+.paths .big {display:block; margin:.39rem 0 .65rem}
+.paths p {font-size:.96rem; line-height:1.55}
+.paths .key {font-size:.96rem}
+.chartbar {margin-bottom:.7rem; border-bottom:0; padding-bottom:.1rem}
+.scrub {padding:.6rem 0 .8rem; gap:1rem}
+input[type=range] {margin:0; flex:1; min-width:0; height:40px; accent-color:var(--teal); cursor:ew-resize}
+output {font:600 .95rem/1.4 var(--mono)}
+.numbers {display:flex; gap:.5rem 1.6rem; flex-wrap:wrap; align-items:center; font-size:.94rem}
+.numbers b {font-weight:650}
+.costs {display:grid; grid-template-columns:1fr 1fr; gap:4%; padding-top:1rem; font-size:.94rem}
+.timeline {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:1.8rem 0 0}
+.timeline li {position:relative; border-top:1px solid #76958c; padding:1.15rem .8rem 0 0}
+.timeline li:before {content:""; width:.75rem; height:.75rem; display:block; border-radius:50%; background:var(--teal); position:absolute; top:-.45rem; left:0; box-shadow:0 0 0 4px var(--paper)}
+.timeline li:first-child:before {background:var(--clay)}
+.timeline li:last-child {padding-right:0}
+.timeline span {display:block}
+.timeline .value {font:normal clamp(1.2rem,2.1vw,1.62rem)/1.3 Georgia,serif; margin:.2rem 0}
+.snapshot {display:flex; align-items:baseline; gap:.75rem 1.6rem; margin:1rem 0 0; flex-wrap:wrap}
+.snapshot label {color:var(--muted)}
+.snapshot select {min-width:13.5rem}
+footer {margin:2.8rem 0 1.7rem; padding-top:1rem; border-top:1px solid var(--rule); font-size:.9rem; color:var(--muted); align-items:start}
+footer a {flex-shrink:0}
+.js {display:none}
+.ready .js {display:block}
+.ready .bar.js,.ready .snapshot.js {display:flex}
+.ready .timeline.js,.ready .grid.js {display:grid}
+@media(max-width:830px) {
+  .grid,.twocol {grid-template-columns:minmax(0,1fr); gap:1.35rem}
+  .ledger {padding-left:0; border-left:0; border-top:1px solid var(--rule); padding-top:1.3rem}
+  .paths article {padding-right:5%}
+  .paths article+article {padding-left:5%}
+  .timeline .value {font-size:1.14rem}
+  .timeline .caption {font-size:.83rem}
+  .paths .key {font-size:.89rem}
+  .cluster {gap:.5rem}
+  .bar {gap:.65rem}
+  .pair {margin-bottom:1rem}
+}
+@media(max-width:650px) {
+  body {padding:0 4.8vw}
+  .top {gap:.45rem; flex-wrap:wrap; padding:.55rem 0; margin-top:1rem}
+  .top a {font-size:.84rem}
+  h1 {margin-top:.9rem}
+  .lede {margin-bottom:1.3rem}
+  .bar {padding-top:.8rem; padding-bottom:.8rem}
+  .cluster {flex-wrap:wrap; width:100%}
+  .cluster label {width:100%}
+  .cluster select {flex:1}
+  .bar>.switch {width:100%}
+  .bar>.switch button {flex:1; padding:.45rem; font-size:.92rem}
+  .pair .small {font-size:.68rem; letter-spacing:.025em}
+  .pair .big {font-size:2.25rem}
+  .grid {margin-top:1rem}
+  .chapter {margin-top:2rem}
+  .paths,.costs {grid-template-columns:1fr}
+  .paths article,.paths article+article {padding:1rem 0; border-left:0; border-bottom:1px solid var(--rule)}
+  .paths .key {font-size:.95rem}
+  .paths .big {font-size:1.9rem; float:right; margin:-.25rem 0 .15rem .5rem}
+  .paths p {margin-top:.62rem; clear:both}
+  .paths {margin-bottom:1rem}
+  .chartbar {border:0; padding-top:0}
+  svg {height:228px}
+  .scrub {flex-wrap:wrap; gap:.1rem .7rem}
+  .scrub output {font-size:.88rem}
+  .numbers {display:grid; grid-template-columns:1fr auto; gap:.35rem .65rem}
+  .numbers b {display:contents}
+  .numbers span:last-child {text-align:right}
+  .costs {gap:.7rem}
+  .timeline {grid-template-columns:1fr; padding:1.5rem 0 0 .45rem}
+  .timeline li {border-top:0; border-left:1px solid #76958c; padding:.1rem 0 1.05rem 1.35rem}
+  .timeline li:before {left:-.42rem; top:.25rem}
+  .timeline li:last-child {border-color:transparent; padding-bottom:0}
+  .timeline .value {font-size:1.36rem}
+  .timeline .caption {font-size:.9rem}
+  .snapshot {display:grid; gap:.3rem}
+  .snapshot select {width:100%}
+  table {font-size:clamp(.78rem,3.55vw,.94rem)}
+  td,th {padding:.54rem .17rem}
+  thead th {font-size:.78rem}
+  footer {flex-wrap:wrap}
+}
+@media(max-width:355px) {
+  table,thead th {font-size:.71rem}
+  .ticket {font-size:.92rem}
+  .step {padding:.25rem .55rem}
+  .paths .key:before {width:1rem}
+  .paths .key {font-size:.85rem}
+  .top .small {font-size:.69rem}
+}
+@media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto}}
+@media print {
+  body {background:white; font-size:10.8pt; padding:0}
+  .top,.bar,.scrub,.snapshot,footer a,.ready .bar.js,.ready .snapshot.js {display:none}
+  .chapter {break-inside:avoid; margin-top:1.5rem}
+  .ledger {break-inside:avoid}
+  svg {height:181px}
+  a {color:inherit}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header class="top">
+  <span class="small">Microalpha &nbsp;/&nbsp; Synthetic example</span>
+  <a href="https://github.com/MateoBodon/microalpha/blob/main/docs/rolling-accounts.md">Method and code ↗</a>
+</header>
+<h1>What counts as a return?</h1>
+<p class="lede">On Thursday, 12 November 2020, a simulated account closed at $932,556.45. On Friday a new one opened with $1,000,000. Comparing the two balances gives +7.23%. The new account earned nothing that day.</p>
+
+<noscript><p>The linked index held at 97.32 through that change of accounts. The table and the execution comparison below include every test. Turn on JavaScript to inspect individual dates.</p></noscript>
+<div class="bar js">
+  <div class="cluster">
+    <label for="boundary">New account</label>
+    <select id="boundary"></select>
+    <div class="switch">
+      <button class="step" id="back" aria-label="Previous account change">←</button>
+      <button class="step" id="next" aria-label="Next account change">→</button>
+    </div>
+  </div>
+  <div class="switch" role="group" aria-label="Chart range">
+    <button id="zoom" aria-pressed="true">Two accounts</button>
+    <button id="all" aria-pressed="false">All seven</button>
+  </div>
+</div>
+<section class="grid js" aria-label="Return at the change of accounts">
+  <figure>
+    <div class="pair" aria-live="polite">
+      <div><span class="small">Apparent change</span><span id="jump" class="big red"></span></div>
+      <div><span class="small">Return earned</span><span id="earned" class="big green"></span></div>
+    </div>
+    <svg id="reset" role="img" aria-label="Separate account balances and linked index values"></svg>
+    <figcaption>
+      <div class="legend"><span class="key red dash">Local balance</span><span class="key green">Linked return index</span></div>
+      <p class="caption">A balance of $1 million is plotted at 100. The shaded band marks the selected change of accounts. Each step is one weekday.</p>
+    </figcaption>
+  </figure>
+  <aside class="ledger">
+    <span class="overline" id="which"></span>
+    <h3 id="when"></h3>
+    <dl>
+      <div class="ticket"><dt>Previous close</dt><dd id="prior"></dd></div>
+      <div class="ticket"><dt>Fresh cash</dt><dd>$1,000,000.00</dd></div>
+      <div class="ticket"><dt>First close</dt><dd id="first"></dd></div>
+    </dl>
+    <p class="answer" id="difference"></p>
+    <div class="identity"><span class="small">Index across the reset</span><span id="math"></span></div>
+    <p class="caption note">Divide the first close by the cash that opened this account. Multiply that factor by the previous index value.</p>
+  </aside>
+</section>
+
+<section class="chapter twocol">
+  <div>
+    <span class="overline">The seven tests</span>
+    <h2>Keep the gains and losses.</h2>
+    <p>Each test starts in cash and runs for 45 weekdays. It ends with a valuation of any shares still held. The new account has a new deposit and no shares.</p>
+    <p class="note">Only the returns cross that boundary. An index that starts at 100 finishes at <strong>89.92</strong>. The simulation skips closing trades and the cost of moving into the next portfolio.</p>
+    <p class="caption note">The simulated prices include weekdays when an exchange would be closed.</p>
+  </div>
+  <div>
+    <table aria-label="Separate account closing balances and linked index">
+      <thead><tr><th scope="col">Last day</th><th scope="col">Balance</th><th scope="col">Return</th><th scope="col">Index</th></tr></thead>
+      <tbody id="accounts">
+<tr><th scope="row">10 Sep 20</th><td>$1,043,553.35</td><td>+4.36%</td><td>104.36</td></tr>
+<tr><th scope="row">12 Nov 20</th><td>$932,556.45</td><td>-6.74%</td><td>97.32</td></tr>
+<tr><th scope="row">14 Jan 21</th><td>$987,601.36</td><td>-1.24%</td><td>96.11</td></tr>
+<tr><th scope="row">18 Mar 21</th><td>$988,158.56</td><td>-1.18%</td><td>94.97</td></tr>
+<tr><th scope="row">20 May 21</th><td>$980,045.50</td><td>-2.00%</td><td>93.08</td></tr>
+<tr><th scope="row">22 Jul 21</th><td>$944,294.03</td><td>-5.57%</td><td>87.89</td></tr>
+<tr><th scope="row">23 Sep 21</th><td>$1,023,097.92</td><td>+2.31%</td><td>89.92</td></tr>
+      </tbody>
+    </table>
+    <p class="caption note js">The highlighted row ends just before the selected reset.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <span class="overline">Execution costs</span>
+  <h2>What if the same orders cost more?</h2>
+  <p>The original rule fills orders at the closing price or leaves them unfilled. To measure what that assumption costs, we first reprice the same trades. Then we rerun the entire experiment.</p>
+  <div class="paths">
+    <article>
+      <span class="key green">Original rule</span>
+      <strong class="big green">89.92</strong>
+      <p>The immediate-or-cancel model allows partial fills. It charges $110.58 in commissions and $8,990.37 to borrow shares. Slippage is zero.</p>
+    </article>
+    <article>
+      <span class="key red dash">Same quantities</span>
+      <strong class="big red">89.40</strong>
+      <p>Apply the market-order cost model to the same 130 fills. Prices move against each trade. The extra charge totals $5,782.36.</p>
+    </article>
+    <article>
+      <span class="key purple dot">Full rerun</span>
+      <strong class="big purple">89.22</strong>
+      <p>Use market orders in training and testing. The choices match the original run in all seven tests. Quantities change, and slippage totals $6,056.35 across 130 fills.</p>
+    </article>
+  </div>
+  <div class="bar chartbar js">
+    <span class="small" id="units"></span>
+    <div class="switch" role="group" aria-label="Execution chart measure">
+      <button id="gap" aria-pressed="true">Difference</button>
+      <button id="level" aria-pressed="false">Index level</button>
+    </div>
+  </div>
+  <div class="js">
+    <svg id="curve" role="img" aria-label="Comparison of three simulated executions"></svg>
+    <div class="scrub">
+      <label for="day">Test date</label>
+      <input id="day" type="range" min="0" max="314" value="314">
+      <output id="dayLabel" for="day"></output>
+    </div>
+    <div class="numbers" aria-live="polite">
+      <b><span class="key green">Original rule</span> <span id="baseValue"></span></b>
+      <b><span class="key red dash">Same quantities</span> <span id="fixedValue"></span></b>
+      <b><span class="key purple dot">Full rerun</span> <span id="marketValue"></span></b>
+    </div>
+    <p class="caption note">Move along the chart or use the arrow keys on the date control. Different holdings sometimes put the full rerun briefly ahead.</p>
+  </div>
+  <div class="costs">
+    <p>The rerun paid $116.90 in commissions and $9,353.63 to borrow shares. Its final gap reflects a different set of positions as well as different execution prices.</p>
+    <p>Dollar costs add across the seven local accounts. The index compounds percentage changes. All charges already enter the relevant returns, so subtracting them again would count them twice.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <span class="overline">The information available</span>
+  <h2>When could the strategy know?</h2>
+  <p>The example treats dated membership lists as available the next day. The signal uses earlier lists and prices. The decision close sets order size. Fills arrive on the next two weekdays.</p>
+  <div class="snapshot js">
+    <label for="decision">Inspect a decision</label>
+    <select id="decision"></select>
+  </div>
+  <ol class="timeline js" aria-live="polite">
+    <li><span class="small">Membership list</span><span id="snapshotDate" class="value red"></span><span class="caption" id="age"></span></li>
+    <li><span class="small">Price history</span><span id="asOf" class="value"></span><span class="caption">Last close in the signal</span></li>
+    <li><span class="small">Decision</span><span id="decisionDate" class="value"></span><span class="caption">Set share counts</span></li>
+    <li><span class="small">Execution</span><span id="fillDays" class="value"></span><span class="caption">Two scheduled slices</span></li>
+  </ol>
+  <p class="note">The last list in the example is dated 31 December 2020. Nine of the 14 decisions reuse it, as late as 1 September 2021. A real study would have to establish when each list became available and how long it remained useful.</p>
+</section>
+<footer>
+  <p>Microalpha · Codex built this accounting example from the six synthetic price series in the repository. All three paths are simulations. The historical market study is separate.</p>
+  <a href="#top">Back to top ↑</a>
+</footer>
+</main>
+<script>
+"use strict";
+const series = [["2020-07-10",1000000.0,100.0,100.0,100.0],["2020-07-13",1000000.0,100.0,100.0,100.0],["2020-07-14",1000000.0,100.0,100.0,100.0],["2020-07-15",1000000.0,100.0,100.0,100.0],["2020-07-16",1000000.0,100.0,100.0,100.0],["2020-07-17",1000000.0,100.0,100.0,100.0],["2020-07-20",1000000.0,100.0,100.0,100.0],["2020-07-21",1000000.0,100.0,100.0,100.0],["2020-07-22",1000000.0,100.0,100.0,100.0],["2020-07-23",1000000.0,100.0,100.0,100.0],["2020-07-24",1000000.0,100.0,100.0,100.0],["2020-07-27",1000000.0,100.0,100.0,100.0],["2020-07-28",1000000.0,100.0,100.0,100.0],["2020-07-29",1000000.0,100.0,100.0,100.0],["2020-07-30",1000000.0,100.0,100.0,100.0],["2020-07-31",1000000.0,100.0,100.0,100.0],["2020-08-03",1000000.0,100.0,100.0,100.0],["2020-08-04",999994.66,99.999466,99.969919,99.969545],["2020-08-05",997819.83,99.781983,99.724131,99.731821],["2020-08-06",983441.26,98.344126,98.286274,98.257053],["2020-08-07",977851.27,97.785127,97.727275,97.716284],["2020-08-10",992382.33,99.238233,99.180381,99.202559],["2020-08-11",992739.44,99.273944,99.216092,99.222039],["2020-08-12",992746.58,99.274658,99.216805,99.170134],["2020-08-13",998879.23,99.887923,99.83007,99.836719],["2020-08-14",996530.15,99.653015,99.595162,99.637182],["2020-08-17",993664.88,99.366488,99.308636,99.338323],["2020-08-18",999160.34,99.916034,99.858182,99.908935],["2020-08-19",1018572.23,101.857223,101.799371,101.845124],["2020-08-20",1018506.72,101.850672,101.79282,101.820465],["2020-08-21",1028570.97,102.857097,102.799245,102.837787],["2020-08-24",1031132.81,103.113281,103.055429,103.041971],["2020-08-25",1030364.89,103.036489,102.978637,102.953984],["2020-08-26",1024192.77,102.419277,102.361424,102.334986],["2020-08-27",1029770.98,102.977098,102.919245,102.926981],["2020-08-28",1033603.09,103.360309,103.302457,103.329051],["2020-08-31",1047483.45,104.748345,104.690493,104.738086],["2020-09-01",1034907.72,103.490772,103.43292,103.431997],["2020-09-02",1032041.63,103.204163,103.14417,103.119097],["2020-09-03",1033343.57,103.334357,103.272284,103.268278],["2020-09-04",1025865.62,102.586562,102.524488,102.517117],["2020-09-07",1038553.15,103.855315,103.793242,103.770004],["2020-09-08",1034352.79,103.435279,103.373205,103.341894],["2020-09-09",1038544.76,103.854476,103.792403,103.747288],["2020-09-10",1043553.35,104.355335,104.293261,104.248173],["2020-09-11",1000000.0,104.355335,104.293261,104.248173],["2020-09-14",1000000.0,104.355335,104.293261,104.248173],["2020-09-15",1000000.0,104.355335,104.293261,104.248173],["2020-09-16",1000000.0,104.355335,104.293261,104.248173],["2020-09-17",1000000.0,104.355335,104.293261,104.248173],["2020-09-18",1000000.0,104.355335,104.293261,104.248173],["2020-09-21",1000000.0,104.355335,104.293261,104.248173],["2020-09-22",1000000.0,104.355335,104.293261,104.248173],["2020-09-23",1000000.0,104.355335,104.293261,104.248173],["2020-09-24",1000000.0,104.355335,104.293261,104.248173],["2020-09-25",1000000.0,104.355335,104.293261,104.248173],["2020-09-28",1000000.0,104.355335,104.293261,104.248173],["2020-09-29",1000000.0,104.355335,104.293261,104.248173],["2020-09-30",1000000.0,104.355335,104.293261,104.248173],["2020-10-01",1000000.0,104.355335,104.293261,104.248173],["2020-10-02",999994.97,104.35481,104.262207,104.216883],["2020-10-05",998415.41,104.189974,104.06817,104.017962],["2020-10-06",999135.57,104.265127,104.143278,104.111503],["2020-10-07",989325.48,103.241392,103.120152,103.028908],["2020-10-08",997702.87,104.115617,103.993857,103.883298],["2020-10-09",1005735.85,104.953902,104.831643,104.738894],["2020-10-12",999855.21,104.340225,104.218331,104.150847],["2020-10-13",973217.69,101.560458,101.440218,101.38826],["2020-10-14",982434.6,102.522291,102.401479,102.359204],["2020-10-15",959414.95,100.120069,100.000685,99.903591],["2020-10-16",958656.76,100.040947,99.921611,99.834043],["2020-10-19",958287.83,100.002448,99.883134,99.797733],["2020-10-20",941349.7,98.234863,98.116601,97.973395],["2020-10-21",939088.84,97.99893,97.880809,97.734786],["2020-10-22",942392.52,98.343687,98.22536,98.066265],["2020-10-23",932826.29,97.3454,97.227667,97.097186],["2020-10-26",922906.66,96.310233,96.193116,96.056212],["2020-10-27",920301.77,96.038399,95.921444,95.785613],["2020-10-28",930344.7,97.086433,96.968854,96.895607],["2020-10-29",929902.12,97.040247,96.922696,96.787535],["2020-10-30",915050.95,95.490448,95.373819,95.174324],["2020-11-02",911198.51,95.088425,94.972035,94.798575],["2020-11-03",910535.6,95.019248,94.900513,94.760663],["2020-11-04",903496.1,94.284638,94.164133,94.01495],["2020-11-05",908572.03,94.814338,94.693518,94.54474],["2020-11-06",902089.79,94.137882,94.017465,93.868666],["2020-11-09",913161.27,95.29325,95.172145,95.028883],["2020-11-10",922717.08,96.29045,96.168752,96.026424],["2020-11-11",923852.12,96.408897,96.287129,96.151768],["2020-11-12",932556.45,97.317241,97.194932,97.063432],["2020-11-13",1000000.0,97.317241,97.194932,97.063432],["2020-11-16",1000000.0,97.317241,97.194932,97.063432],["2020-11-17",1000000.0,97.317241,97.194932,97.063432],["2020-11-18",1000000.0,97.317241,97.194932,97.063432],["2020-11-19",1000000.0,97.317241,97.194932,97.063432],["2020-11-20",1000000.0,97.317241,97.194932,97.063432],["2020-11-23",1000000.0,97.317241,97.194932,97.063432],["2020-11-24",1000000.0,97.317241,97.194932,97.063432],["2020-11-25",1000000.0,97.317241,97.194932,97.063432],["2020-11-26",1000000.0,97.317241,97.194932,97.063432],["2020-11-27",1000000.0,97.317241,97.194932,97.063432],["2020-11-30",1000000.0,97.317241,97.194932,97.063432],["2020-12-01",1000000.0,97.317241,97.194932,97.063432],["2020-12-02",999994.61,97.316716,97.166315,97.034534],["2020-12-03",995760.68,96.904682,96.727957,96.589842],["2020-12-04",1008240.92,98.119224,97.940972,97.895009],["2020-12-07",1003988.82,97.705422,97.52769,97.477648],["2020-12-08",1004153.41,97.721439,97.543687,97.553993],["2020-12-09",997708.86,97.094274,96.91731,96.935876],["2020-12-10",989035.69,96.250224,96.074321,96.078586],["2020-12-11",974690.15,94.854156,94.680008,94.688956],["2020-12-14",988461.73,96.194369,96.018536,96.060975],["2020-12-15",987006.25,96.052724,95.87707,95.916431],["2020-12-16",976674.09,95.047227,94.872836,94.908737],["2020-12-17",972550.99,94.645979,94.472092,94.494717],["2020-12-18",977192.69,95.097696,94.923242,94.979962],["2020-12-21",976708.75,95.050601,94.876206,94.92563],["2020-12-22",977826.58,95.159384,94.984853,95.109972],["2020-12-23",977469.48,95.124633,94.950144,95.08801],["2020-12-24",972328.47,94.624323,94.450464,94.59842],["2020-12-25",983574.61,95.718767,95.543532,95.672194],["2020-12-28",989971.48,96.341293,96.165275,96.269252],["2020-12-29",1002936.05,97.602969,97.425366,97.563013],["2020-12-30",999363.73,97.25532,97.078154,97.256767],["2020-12-31",1001124.76,97.426699,97.249318,97.417926],["2021-01-01",993064.44,96.642291,96.465895,96.627697],["2021-01-04",998120.74,97.134357,96.951797,97.137031],["2021-01-05",986280.65,95.982112,95.795819,95.980552],["2021-01-06",977538.23,95.131324,94.9461,95.121916],["2021-01-07",978686.75,95.243094,95.05773,95.249001],["2021-01-08",974427.94,94.828639,94.643795,94.842759],["2021-01-11",972995.67,94.689254,94.504586,94.668806],["2021-01-12",969566.59,94.355546,94.171297,94.360137],["2021-01-13",975912.75,94.973136,94.788111,94.998894],["2021-01-14",987601.36,96.110639,95.924184,96.108423],["2021-01-15",1000000.0,96.110639,95.924184,96.108423],["2021-01-18",1000000.0,96.110639,95.924184,96.108423],["2021-01-19",1000000.0,96.110639,95.924184,96.108423],["2021-01-20",1000000.0,96.110639,95.924184,96.108423],["2021-01-21",1000000.0,96.110639,95.924184,96.108423],["2021-01-22",1000000.0,96.110639,95.924184,96.108423],["2021-01-25",1000000.0,96.110639,95.924184,96.108423],["2021-01-26",1000000.0,96.110639,95.924184,96.108423],["2021-01-27",1000000.0,96.110639,95.924184,96.108423],["2021-01-28",1000000.0,96.110639,95.924184,96.108423],["2021-01-29",1000000.0,96.110639,95.924184,96.108423],["2021-02-01",1000000.0,96.110639,95.924184,96.108423],["2021-02-02",999993.47,96.110011,95.890134,96.074148],["2021-02-03",998457.19,95.962358,95.711849,95.891853],["2021-02-04",990341.2,95.182325,94.933329,95.038082],["2021-02-05",994765.0,95.607499,95.357678,95.470855],["2021-02-08",1003522.66,96.449204,96.19775,96.332361],["2021-02-09",1003447.41,96.441972,96.190532,96.357122],["2021-02-10",995733.67,95.700599,95.450598,95.57747],["2021-02-11",999880.92,96.099194,95.848419,96.006028],["2021-02-12",991193.34,95.264225,95.01507,95.154094],["2021-02-15",993772.77,95.512136,95.2625,95.386303],["2021-02-16",994730.81,95.604214,95.354399,95.469425],["2021-02-17",1000504.39,96.159116,95.908225,96.135082],["2021-02-18",995247.66,95.653889,95.403978,95.599143],["2021-02-19",993574.66,95.493095,95.243496,95.4512],["2021-02-22",986699.74,94.832343,94.584025,94.739337],["2021-02-23",989936.15,95.143396,94.894475,95.076301],["2021-02-24",972529.22,93.470404,93.224729,93.334699],["2021-02-25",979675.76,94.157263,93.910255,94.036791],["2021-02-26",988583.26,95.013369,94.7647,94.937871],["2021-03-01",983062.75,94.482789,94.235149,94.366028],["2021-03-02",982647.82,94.44291,94.193516,94.353204],["2021-03-03",995025.4,95.632527,95.378902,95.578461],["2021-03-04",1003495.77,96.446619,96.191415,96.391981],["2021-03-05",997569.54,95.877046,95.622947,95.820393],["2021-03-08",991028.21,95.248354,94.995475,95.193869],["2021-03-09",993459.9,95.482066,95.228733,95.431491],["2021-03-10",987205.43,94.880945,94.628778,94.828896],["2021-03-11",993464.39,95.482497,95.229164,95.431108],["2021-03-12",995597.63,95.687525,95.433793,95.630554],["2021-03-15",989035.52,95.056836,94.804328,94.999968],["2021-03-16",985805.18,94.746366,94.49446,94.690526],["2021-03-17",990204.37,95.169175,94.916449,95.120558],["2021-03-18",988158.56,94.97255,94.720206,94.917913],["2021-03-19",1000000.0,94.97255,94.720206,94.917913],["2021-03-22",1000000.0,94.97255,94.720206,94.917913],["2021-03-23",1000000.0,94.97255,94.720206,94.917913],["2021-03-24",1000000.0,94.97255,94.720206,94.917913],["2021-03-25",1000000.0,94.97255,94.720206,94.917913],["2021-03-26",1000000.0,94.97255,94.720206,94.917913],["2021-03-29",1000000.0,94.97255,94.720206,94.917913],["2021-03-30",1000000.0,94.97255,94.720206,94.917913],["2021-03-31",1000000.0,94.97255,94.720206,94.917913],["2021-04-01",1000000.0,94.97255,94.720206,94.917913],["2021-04-02",999993.3,94.971914,94.686676,94.884117],["2021-04-05",999390.18,94.914634,94.5989,94.796889],["2021-04-06",999006.98,94.878241,94.562604,94.725917],["2021-04-07",1011145.5,96.031067,95.712366,95.938937],["2021-04-08",1004200.6,95.371492,95.054545,95.270121],["2021-04-09",1014672.78,96.366062,96.046471,96.321722],["2021-04-12",1009664.83,95.890444,95.572117,95.829455],["2021-04-13",1012805.6,96.188731,95.869612,96.10387],["2021-04-14",1012515.01,96.161132,95.842087,96.045525],["2021-04-15",1006761.76,95.614731,95.297137,95.471472],["2021-04-16",1003632.01,95.317491,95.000687,95.199497],["2021-04-19",1002704.26,95.229381,94.912811,95.088034],["2021-04-20",1004754.57,95.424104,95.107017,95.336434],["2021-04-21",1003948.97,95.347594,95.030709,95.238253],["2021-04-22",1011094.3,96.026204,95.707517,95.934978],["2021-04-23",1003070.48,95.264161,94.947499,95.139834],["2021-04-26",1003105.56,95.267493,94.950822,95.1381],["2021-04-27",1007107.25,95.647544,95.329863,95.586805],["2021-04-28",995803.57,94.574005,94.259176,94.473862],["2021-04-29",982195.44,93.281605,92.970211,93.08559],["2021-04-30",981931.45,93.256534,92.945205,93.079162],["2021-05-03",975867.28,92.680604,92.370806,92.458415],["2021-05-04",959871.71,91.161464,90.827639,90.814129],["2021-05-05",963393.89,91.495975,91.133743,91.122547],["2021-05-06",971404.84,92.256795,91.892541,91.94145],["2021-05-07",973532.78,92.45889,92.0941,92.16732],["2021-05-10",974469.0,92.547806,92.18278,92.258519],["2021-05-11",978381.2,92.919357,92.553343,92.628454],["2021-05-12",987969.23,93.829957,93.461523,93.560105],["2021-05-13",979425.65,93.018552,92.652274,92.718232],["2021-05-14",982590.16,93.319093,92.952017,93.035087],["2021-05-17",983533.3,93.408666,93.041351,93.114848],["2021-05-18",980199.92,93.092086,92.725613,92.81681],["2021-05-19",989789.88,94.002869,93.633976,93.775565],["2021-05-20",980045.5,93.07742,92.710986,92.85294],["2021-05-21",1000000.0,93.07742,92.710986,92.85294],["2021-05-24",1000000.0,93.07742,92.710986,92.85294],["2021-05-25",1000000.0,93.07742,92.710986,92.85294],["2021-05-26",1000000.0,93.07742,92.710986,92.85294],["2021-05-27",1000000.0,93.07742,92.710986,92.85294],["2021-05-28",1000000.0,93.07742,92.710986,92.85294],["2021-05-31",1000000.0,93.07742,92.710986,92.85294],["2021-06-01",1000000.0,93.07742,92.710986,92.85294],["2021-06-02",999993.64,93.076828,92.682646,92.82397],["2021-06-03",1005157.74,93.557489,93.135119,93.272896],["2021-06-04",1000010.77,93.078423,92.657939,92.769843],["2021-06-07",995966.48,92.701991,92.282989,92.373054],["2021-06-08",984251.74,91.611613,91.196903,91.282914],["2021-06-09",974107.24,90.667389,90.256397,90.270225],["2021-06-10",978152.14,91.043878,90.631404,90.66274],["2021-06-11",967976.15,90.096723,89.687977,89.672442],["2021-06-14",962077.99,89.547738,89.141154,89.090302],["2021-06-15",968870.04,90.179924,89.770851,89.734755],["2021-06-16",963501.16,89.680202,89.273097,89.203843],["2021-06-17",962235.37,89.562385,89.155744,89.081874],["2021-06-18",958051.5,89.172962,88.767854,88.679168],["2021-06-21",957370.41,89.109568,88.704709,88.607252],["2021-06-22",968205.43,90.118064,89.709235,89.634779],["2021-06-23",964071.24,89.733264,89.325949,89.237006],["2021-06-24",955805.96,88.963953,88.559667,88.422373],["2021-06-25",950586.2,88.478111,88.075738,87.922035],["2021-06-28",955324.7,88.919158,88.515049,88.376182],["2021-06-29",950759.14,88.494208,88.091771,87.915112],["2021-06-30",950113.08,88.434074,88.031875,87.853484],["2021-07-01",944992.72,87.957485,87.557161,87.36436],["2021-07-02",956503.9,89.028915,88.610794,88.463632],["2021-07-05",967868.28,90.086682,89.650509,89.539795],["2021-07-06",963908.15,89.718084,89.283362,89.188881],["2021-07-07",965855.27,89.899317,89.463881,89.402591],["2021-07-08",965124.78,89.831324,89.396156,89.368244],["2021-07-09",963861.1,89.713704,89.278999,89.226596],["2021-07-12",963983.86,89.725131,89.290381,89.22535],["2021-07-13",963147.53,89.647288,89.212844,89.150138],["2021-07-14",956290.21,89.009026,88.577095,88.512564],["2021-07-15",962569.03,89.593442,89.159211,89.064978],["2021-07-16",969688.01,90.256058,89.819218,89.704566],["2021-07-19",967557.42,90.057748,89.621689,89.50141],["2021-07-20",961836.53,89.525263,89.0913,88.957829],["2021-07-21",944373.38,87.899837,87.472273,87.318075],["2021-07-22",944294.03,87.892453,87.464918,87.281909],["2021-07-23",1000000.0,87.892453,87.464918,87.281909],["2021-07-26",1000000.0,87.892453,87.464918,87.281909],["2021-07-27",1000000.0,87.892453,87.464918,87.281909],["2021-07-28",1000000.0,87.892453,87.464918,87.281909],["2021-07-29",1000000.0,87.892453,87.464918,87.281909],["2021-07-30",1000000.0,87.892453,87.464918,87.281909],["2021-08-02",1000000.0,87.892453,87.464918,87.281909],["2021-08-03",999994.42,87.891962,87.438163,87.254692],["2021-08-04",998041.61,87.720325,87.243043,87.059428],["2021-08-05",992139.74,87.201595,86.726837,86.49274],["2021-08-06",994918.1,87.445792,86.969846,86.764519],["2021-08-09",1002389.41,88.102464,87.623323,87.499581],["2021-08-10",1009754.14,88.749768,88.267479,88.152491],["2021-08-11",1008092.39,88.603712,88.122133,88.015245],["2021-08-12",1012326.05,88.975819,88.49243,88.436393],["2021-08-13",1013123.55,89.045914,88.562184,88.502629],["2021-08-16",1021736.0,89.802883,89.315471,89.257017],["2021-08-17",1007598.01,88.56026,88.078893,88.007237],["2021-08-18",1011899.9,88.938364,88.455157,88.374329],["2021-08-19",1005921.47,88.412905,87.932255,87.803806],["2021-08-20",1011497.25,88.902974,88.41994,88.292001],["2021-08-23",1011467.98,88.900402,88.41738,88.279586],["2021-08-24",1012679.7,89.006902,88.523363,88.418208],["2021-08-25",1003269.24,88.179794,87.700277,87.599759],["2021-08-26",1002614.3,88.12223,87.642993,87.574887],["2021-08-27",1013376.86,89.068178,88.58434,88.530137],["2021-08-30",1012621.68,89.001803,88.518288,88.468575],["2021-08-31",1006471.21,88.461223,87.980337,87.833983],["2021-09-01",1007672.76,88.56683,88.085431,87.948032],["2021-09-02",995787.86,87.522238,87.027117,86.898353],["2021-09-03",1003138.74,88.168324,87.650095,87.500571],["2021-09-06",994755.89,87.431535,86.91689,86.748468],["2021-09-07",1001078.83,87.987273,87.469926,87.30367],["2021-09-08",989394.95,86.960349,86.447996,86.275173],["2021-09-09",1001887.65,88.058363,87.540669,87.379003],["2021-09-10",1007484.23,88.55026,88.030173,87.830958],["2021-09-13",1014146.87,89.135856,88.612921,88.421266],["2021-09-14",1006733.33,88.484261,87.964496,87.775007],["2021-09-15",1009434.33,88.721659,88.200739,87.964807],["2021-09-16",1022586.4,89.877626,89.351083,89.127232],["2021-09-17",1029460.9,90.481843,89.952361,89.74538],["2021-09-20",1027391.22,90.299934,89.771336,89.579123],["2021-09-21",1025873.59,90.166546,89.638598,89.444319],["2021-09-22",1027702.15,90.327262,89.798532,89.637276],["2021-09-23",1023097.92,89.922585,89.395824,89.216537]];
+const events = [["2020-07-31","2020-07-31","2020-08-03","2020-08-04","2020-08-05"],["2020-08-31","2020-08-31","2020-09-01","2020-09-02","2020-09-03"],["2020-09-30","2020-09-30","2020-10-01","2020-10-02","2020-10-05"],["2020-10-31","2020-10-30","2020-11-02","2020-11-03","2020-11-04"],["2020-11-30","2020-11-30","2020-12-01","2020-12-02","2020-12-03"],["2020-12-31","2020-12-31","2021-01-01","2021-01-04","2021-01-05"],["2020-12-31","2021-01-29","2021-02-01","2021-02-02","2021-02-03"],["2020-12-31","2021-02-26","2021-03-01","2021-03-02","2021-03-03"],["2020-12-31","2021-03-31","2021-04-01","2021-04-02","2021-04-05"],["2020-12-31","2021-04-30","2021-05-03","2021-05-04","2021-05-05"],["2020-12-31","2021-05-31","2021-06-01","2021-06-02","2021-06-03"],["2020-12-31","2021-06-30","2021-07-01","2021-07-02","2021-07-05"],["2020-12-31","2021-07-30","2021-08-02","2021-08-03","2021-08-04"],["2020-12-31","2021-08-31","2021-09-01","2021-09-02","2021-09-03"]];
+const $ = id => document.getElementById(id);
+const put = (id, text) => $(id).textContent = text;
+const fmtDate = (date, options) => new Intl.DateTimeFormat("en-GB", {
+  month:"short",day:"numeric",year:"numeric",timeZone:"UTC",...options
+}).format(new Date(date+"T00:00:00Z"));
+const usd = amount => amount.toLocaleString("en-US", {style:"currency",currency:"USD"});
+const signed = (value,n=2) => (value>0 ? "+" : value<0 ? "−" : "") + Math.abs(value).toFixed(n);
+const pct = fraction => signed(100*fraction)+"%";
+const ink="#122f2f",green="#006b63",red="#a43c1c",purple="#5c4189";
+const changeDates = [45,90,135,180,225,270];
+let zoom=true, gaps=true;
+const dayControl=$("day"), boundary=$("boundary"), decision=$("decision");
+function option(select, label, value) {
+  const item=document.createElement("option");
+  item.textContent=label;
+  item.value=String(value);
+  select.add(item);
+}
+changeDates.forEach(i=>option(boundary,fmtDate(series[i][0]),i));
+events.forEach((m,i)=>option(decision,fmtDate(m[2]),i));
+boundary.value="90";
+decision.value="13";
+
+function element(parent,tag,attrs,content) {
+  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));
+  if (content!=null) node.textContent=content;
+  parent.append(node);
+  return node;
+}
+function chart(svg,start,end,marks,reference,cut) {
+  const width=svg.clientWidth, height=svg.clientHeight;
+  const left=width<370 ? 38 : 45, right=width-13, top=20, bottom=height-33;
+  const lower=marks[0], upper=marks[marks.length-1];
+  const x=i=>left+(i-start)*(right-left)/(end-start);
+  const y=v=>bottom-(bottom-top)*(v-lower)/(upper-lower);
+  svg.replaceChildren();
+  svg.setAttribute("viewBox","0 0 "+width+" "+height);
+  if (cut) {
+    element(svg,"rect",{x:x(cut-.5)-7,width:14,y:top,height:bottom-top,fill:"#ede7d7"});
+    changeDates.filter(i=>i>start && i<=end).forEach(i=>{
+      const v=x(i-.5);
+      element(svg,"line",{x1:v,x2:v,y1:top,y2:bottom,stroke:i===cut ? "#705d32":"#acbab6","stroke-dasharray":"3 4"});
+    });
+  }
+  marks.forEach(v=>{
+    element(svg,"line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:v===reference?"#9aaea8":"#e0e6e0"});
+    element(svg,"text",{x:left-8,y:y(v)+4,"text-anchor":"end"},Math.abs(v)<.00001?"0":String(v));
+  });
+  const count=width<455?3:width<700?4:7;
+  for(let j=0;j<count;j++){
+    const i=Math.round(start+j*(end-start)/(count-1));
+    const label=fmtDate(series[i][0],width<455?{year:"2-digit"}:{});
+    const anchor=j===0?"start":j===count-1?"end":"middle";
+    element(svg,"text",{x:x(i),y:bottom+22,"text-anchor":anchor},label);
+  }
+  function line(read,color,dash="") {
+    const path=[];
+    for(let i=start;i<=end;i++) path.push((i===start?"M":"L")+x(i).toFixed(2)+" "+y(read(i)).toFixed(2));
+    element(svg,"path",{d:path.join(" "),stroke:color,"stroke-width":2.35,
+      "stroke-linejoin":"round","stroke-linecap":"round","stroke-dasharray":dash,fill:"none"});
+  }
+  function point(i,value,color,shape) {
+    const cx=x(i),cy=y(value);
+    const border={fill:color,stroke:"#fff","stroke-width":1.4};
+    if(shape==="square") element(svg,"rect",{x:cx-4.4,y:cy-4.4,width:8.8,height:8.8,...border});
+    else if(shape==="diamond") element(svg,"path",{d:"M"+cx+" "+(cy-6)+"l6 6-6 6-6-6Z",...border});
+    else element(svg,"circle",{cx,cy,r:4.8,...border});
+  }
+  return {x,y,line,point,top,bottom,left,right};
+}
+
+function renderBoundary() {
+  const i=+boundary.value, f=i/45, a=series[i-1], b=series[i];
+  const from=fmtDate(a[0],{year:undefined}), to=fmtDate(b[0]);
+  const change=b[1]-a[1];
+  $("back").disabled=f===1;
+  $("next").disabled=f===6;
+  put("which","Accounts "+f+" → "+(f+1));
+  put("when",from+" → "+to);
+  put("jump",pct(b[1]/a[1]-1));
+  put("earned",pct(b[1]/1e6-1));
+  put("prior",usd(a[1]));
+  put("first",usd(b[1]));
+  put("difference","The new account has "+usd(Math.abs(change))+
+      (change>0?" more":" less") + " than the previous one held at the close. That difference comes entirely from the reset.");
+  put("math",a[2].toFixed(2)+" × "+(b[1]/1e6).toFixed(2)+" = "+b[2].toFixed(2));
+  Array.from($("accounts").rows).forEach((row,j)=>row.classList.toggle("active",j===f-1));
+  const svg=$("reset");
+  svg.setAttribute("aria-label","At "+to+", the local balance changes by "+pct(b[1]/a[1]-1)+
+    ". The linked index stays at "+b[2].toFixed(2)+".");
+  const scale=chart(svg,zoom?i-45:0,zoom?i+44:314,[85,90,95,100,105,110],100,i);
+  scale.line(t=>series[t][1]/1e4,red,"6 4");
+  scale.line(t=>series[t][2],green);
+  scale.point(i-1,a[1]/1e4,red,"square");
+  scale.point(i,b[1]/1e4,red,"square");
+  scale.point(i,b[2],green);
+}
+function renderCost() {
+  const svg=$("curve"),i=+dayControl.value;
+  const value=(t,k)=>series[t][k]-(gaps?series[t][2]:0);
+  put("units",gaps?"Change from the original, in index points":"Index, starting at 100");
+  const scale=chart(svg,0,314,gaps?[-.8,-.6,-.4,-.2,0,.2]:[85,90,95,100,105,110],gaps?0:100);
+  svg.dataset.start=scale.left;
+  svg.dataset.end=scale.right;
+  const x=scale.x(i);
+  element(svg,"line",{x1:x,x2:x,y1:scale.top,y2:scale.bottom,stroke:ink,"stroke-dasharray":"3 3"});
+  scale.line(t=>value(t,2),green);
+  scale.line(t=>value(t,3),red,"6 4");
+  scale.line(t=>value(t,4),purple,"1 4");
+  const label=fmtDate(series[i][0]);
+  put("dayLabel",label);
+  const parts=[label];
+  [2,3,4].forEach((k,j)=>{
+    scale.point(i,value(i,k),[green,red,purple][j],["round","square","diamond"][j]);
+    const text=gaps?signed(value(i,k),3)+" pt":value(i,k).toFixed(3);
+    put(["baseValue","fixedValue","marketValue"][j],text);
+    parts.push(["Original rule ","Same quantities ","Full rerun "][j]+text);
+  });
+  dayControl.setAttribute("aria-valuetext",parts.join(". "));
+  svg.setAttribute("aria-label",parts.join(". "));
+}
+function renderTiming() {
+  const [snap,through,d,a,b]=events[+decision.value];
+  put("snapshotDate",fmtDate(snap));
+  const age=Math.round((Date.parse(d)-Date.parse(snap))/86400000);
+  put("age",age+" day"+(age===1?"":"s")+" before the decision");
+  put("asOf",fmtDate(through));
+  put("decisionDate",fmtDate(d));
+  put("fillDays",Number(a.slice(-2))+" & "+fmtDate(b));
+}
+function pair(first,second,change) {
+  [first,second].forEach((id,i)=>$(id).addEventListener("click",()=>{
+    $(first).setAttribute("aria-pressed",String(i===0));
+    $(second).setAttribute("aria-pressed",String(i===1));
+    change(i===0);
+  }));
+}
+pair("zoom","all",on=>{zoom=on;renderBoundary()});
+pair("gap","level",on=>{gaps=on;renderCost()});
+boundary.onchange=renderBoundary;
+decision.onchange=renderTiming;
+$("back").onclick=()=>{boundary.selectedIndex-=1;renderBoundary()};
+$("next").onclick=()=>{boundary.selectedIndex+=1;renderBoundary()};
+dayControl.oninput=renderCost;
+function locate(e) {
+  const svg=$("curve");
+  const at=e.clientX-svg.getBoundingClientRect().left;
+  const t=(at-Number(svg.dataset.start))/(Number(svg.dataset.end)-Number(svg.dataset.start));
+  const day=Math.max(0,Math.min(314,Math.round(t*314)));
+  if(+dayControl.value!==day){dayControl.value=String(day);renderCost()}
+}
+$("curve").addEventListener("pointerdown",locate);
+$("curve").addEventListener("pointermove",e=>{if(e.buttons===1)locate(e)});
+document.documentElement.classList.add("ready");
+function draw(){renderBoundary();renderCost()}
+renderTiming();
+draw();
+let frame;
+window.addEventListener("resize",()=>{
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(draw);
+});
+window.addEventListener("beforeprint",draw);
+window.addEventListener("afterprint",draw);
+</script>
+</body>
+</html>

@@ -44,9 +44,11 @@ gives the expected source hash, schema, dates, units and publisher.
 ## Rebuild the bootstrap
 
 The checkout in the quick start omits the factor snapshot. If you have
-access to the corresponding data, include `data/factors` with
-`git sparse-checkout add data/factors` or substitute the path to a trusted
-copy below. A different CSV spelling or line ending changes its digest.
+access to those data, include `data/factors` at the end of the initial
+`git sparse-checkout set` command or substitute the path to a trusted
+copy below. Keep the selection fixed once you start generating output.
+Changing it can remove ignored run directories. A different CSV spelling
+or line ending changes its digest.
 
 ```bash
 python -m microalpha verify docs/assets/market_case \
@@ -140,6 +142,58 @@ for name, copy in [("market_case", "market"), ("audit_lab", "audit")]:
 Expect ten market files and five Audit Lab files. The earlier engineering
 benchmark under `audit_lab` is outside the receipt. Its timing depends on
 hardware and load. See [benchmarks](benchmarks.md).
+
+## Rebuild the rolling accounts
+
+The [reader](assets/folds.html) comes from the same public sample
+configurations as the [account walkthrough](rolling-accounts.md). The
+following check uses Bash and the installed checkout. The extra revision
+with market orders differs in just one setting.
+
+```bash
+mkdir -p artifacts/_local
+python scripts/build_fold_reader.py > artifacts/_local/latest.json
+python - <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+result = json.loads(Path("artifacts/_local/latest.json").read_text())
+for mode in ("ioc", "market"):
+    run = result[mode]["run"]
+    subprocess.run([
+        sys.executable, "scripts/audit_sample_folds.py", run, "--mode", mode
+    ], check=True)
+    row = result[mode]
+    assert row["checked_training_draws"] == 5600
+    assert row["largest_draw_error"] < 1e-10
+    print(mode, row["sessions"], row["fills"], round(row["index"], 2))
+PY
+```
+
+Each mode should have 315 test observations and 130 fills. Look for
+89.92 at the end of the first index and 89.22 for the second. The
+intermediate 89.40 keeps quantities and dates fixed and changes only
+the modeled fill prices.
+
+Two details matter when comparing files. The panel digest normalizes
+line endings before hashing the six prices, universe and costs by role.
+The simulation also records a separate configuration digest. The raw
+manifests include the checkout, output paths and run time, so copies
+from two machines can differ. The check above uses the portable ledgers.
+
+For a fuller challenge, install the development dependencies and run the
+two sample test files. The [initial checkout](index.md) includes them.
+
+```bash
+python -m pip install '.[dev]'
+python -m pytest -q -o addopts= tests/test_sample_fold_audit.py tests/test_runner_flagship.py
+```
+
+The [test reference](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/tests/fold_reference.py)
+regenerates the strategy decisions with a separate numerical implementation.
+The first program above uses the trades the simulator actually recorded.
 
 ## Event simulations
 

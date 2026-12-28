@@ -119,7 +119,7 @@
 - `make test-fast`
 
 **End-of-ticket:**
-- **Tests run:** `cd /home/codex/repos/microalpha && source .venv/bin/activate && make test-fast && make check-data-policy && pytest -q tests/test_docs_links.py && make validate-runlogs && git status -sb`.
+- **Tests run:** `cd "$MICROALPHA_ROOT" && source .venv/bin/activate && make test-fast && make check-data-policy && pytest -q tests/test_docs_links.py && make validate-runlogs && git status -sb`.
 - **Artifacts/logs:** `docs/agent_runs/20260126_151214_ticket-24d_ship-wrds-refresh-to-main/`; `docs/img/wrds_flagship/2026-01-26T01-22-23Z-e76eb4d/` (doc assets); `docs/_bundles/gpt_bundle_20260126_204751_TICKET-24d_ship-wrds-refresh-to-main.zip` (review bundle).
 - **Documentation updates:** `docs/CODEX_SPRINT_TICKETS.md`, `PROGRESS.md`, `docs/DECISIONS.md`, `docs/tickets/TICKET-24d_ship-wrds-refresh-to-main.md`, `docs/agent_runs/20260126_151214_ticket-24d_ship-wrds-refresh-to-main/`.
 
@@ -240,7 +240,7 @@
 **Status:** Done.
 
 **Why (ties to diagnosis):**
-- Keep project state summaries current and auditable for interviews/reviews.
+- Keep project state summaries current and auditable for technical reviews.
 
 **Files/modules likely touched:**
 - `tools/build_project_state.py`
@@ -469,7 +469,7 @@
 **Goal (1 sentence):** Make common leakage failure modes impossible to hide.
 
 **Why (ties to diagnosis):**
-- Interviewers will probe same-tick fills, signal timing, and any mode that can accidentally allow lookahead.
+- Reviewers will probe same-tick fills, signal timing, and any mode that can accidentally allow lookahead.
 
 **Files/modules likely touched:**
 - `tests/test_no_lookahead.py` *(new)*
@@ -580,7 +580,7 @@
   - `oos_returns.csv`
   - `holdout_metrics.json`
 - Bundle integrity: `DIFF.patch` matches bundled run-log contents (no mismatches).
-- `PROGRESS.md` uses `$WRDS_DATA_ROOT` placeholder (no `/Volumes/...`).
+- `PROGRESS.md` uses the `$WRDS_DATA_ROOT` placeholder to keep workstation paths private.
 
 **Minimal tests/commands to run:**
 - `pytest -q tests/test_walkforward.py`
@@ -813,3 +813,16 @@ without changing the original generator or its published receipt.
 Run `python -m microalpha replay-test` and `pytest tests/test_market_replay.py`.
 
 Regression gates also reject altered headline and fold summaries, clock and source metadata, and a reported p below one at a zero threshold. Require explicit disclosure of any skipped ratio or statistic.
+
+## ticket-101 — Rolling accounts and the cost of holding a position
+
+Separate each test account’s return from its initial deposit. Preserve
+the original diagnosis. For the strict daily panel, use only the history
+available for each decision, admit the whole batch at posted limits and
+reconcile the filled book. Keep training statistics separate.
+
+Accept a public synthetic example when the two execution modes reconcile
+to independently computed balances, choices and fills, the holdout
+calendar has no internal overlap and the sample reports leave the earlier
+files alone. See the [account guide](rolling-accounts.md) and
+[verification record](agent_runs/20261228_012325_ticket-101_rolling-accounts/TESTS.md).

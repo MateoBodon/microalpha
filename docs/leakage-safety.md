@@ -38,29 +38,40 @@ same-bar posting. A queue test can verify price and arrival priority
 without establishing that a historical book could have provided the
 modeled liquidity.
 
-## Why the rolling report is on hold
+## How a cash reset looks like a gain
 
-On 13 November 2020, one synthetic test finished near $817,738. The next
-test started with $1 million. Differencing the two balances recorded a
-gain of about 22.29%. The deposit came from the simulator.
+An [older simulation](agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
+finished Friday, 13 November 2020 near $817,738. A new simulation began
+with $1 million. Joining the balances made Monday look like a gain of
+22.29%. Keeping only one copy of a shared date still left that jump.
 
-[Print the boundary balances](examples.md#inspect-fold-boundaries) in the
-pinned checkout. Both windows include their shared date. Keeping only
-the first close for that date still leaves the next account's cash reset
-in the returns. A per-account balance check will miss the join.
+[Print the current boundary returns](examples.md#inspect-fold-boundaries).
+The schedule now assigns each test date to exactly one account. At the
+first mark, the denominator is that account’s opening cash. This is why
+the [current example](rolling-accounts.md) has a different date and
+balance from the original diagnosis.
 
-Two more checks matter before using the flagship strategy.
+## Three dates behind a monthly order
 
-- A month-end universe snapshot can enter an earlier decision that month.
-  Change a future snapshot and verify that every earlier decision stays
-  fixed.
-- A short training window can leave every candidate without enough history.
-  The bundled example produced four zero scores in each of eight windows.
-  A tie does not demonstrate successful model selection.
+A time such as `2020-02-29` in the old `rebalance_date` field is the
+month’s label. The strict daily report also records `period_end`,
+`snapshot_date`, `prices_through` and `decision_at`. In the single-account
+sample, the February decision was on 3 February. The last observed prices
+came from 31 January. The portfolio used the 3 February close for sizing.
+The first fills were on 4 February.
 
-These findings also limit what the old single-run strategy example can
-establish. Preserve the old files for diagnosis. Neither example supports
-a claim about returns.
+In the [rolling example](rolling-accounts.md), changing a future price or
+membership list must leave earlier decisions and account balances alone.
+The last available list can still be months old. The sample assumes a
+known panel of six symbols and one complete observation on each weekday.
+It cannot tell us whether a delisted security disappeared from a real
+vendor’s file.
+
+The training data need history before the first scoring day. Without
+that history the earlier grid produced four zero scores in each of eight
+windows. A successful optimization must disclose exclusions and enough
+observations to support its score. The current run preserves all four
+candidate series for each of seven training windows.
 
 ## The separate market ledger
 

@@ -2,6 +2,12 @@
 
 ## 2026-12-28
 
+[Rolling accounts](docs/agent_runs/20261228_012325_ticket-101_rolling-accounts/RESULTS.md) records the repair and the
+[interactive comparison](docs/assets/folds.html). Fresh cash stays out of
+the test returns. The new checks also distinguish an order decision from
+its monthly label and an increase in a short from the sale of a long.
+The next entry describes the preserved failure before this change.
+
 [Replay and guide checks](docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
 reproduced the selection test in order and identified a separate problem in
 the rolling simulation. A second review added source checks for the

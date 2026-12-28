@@ -13,9 +13,23 @@ docs/market-case.md to check ledger semantics and cash-relative ratios.
 
 A pass is conditional on the listed checks. Inspect skipped_checks and outside_scope in the CLI output. The replay bounds quantization errors and cannot establish the authenticity of the supplied files. A printed zero can mask a positive selection score. Optional resampling needs the original input and an explicit seed assumption. The v1 receipt omits that seed. Without the input, signed statistics are only claims in the supplied files. Use the source to check those signs and distinguish candidates that tie at displayed precision.
 
-## Rolling simulator results on hold
+## Historical rolling output
 
-The legacy walk-forward report can treat a reset to starting cash as a gain or loss. Consecutive test dates overlap, short training grids can tie without trades and the flagship strategy can see a month-end snapshot too early. Do not cite these simulations as performance evidence or use them for selection. The [guide review](../docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md) gives the dates and amounts for a reproduction. The separate annual market case and Audit Lab do not use that path.
+Keep the saved rolling reports out of performance comparisons. Their dates
+can overlap, cash resets can enter the return series and a late membership
+list can reach an earlier decision. An earlier short window assigned all
+four models the same zero score.
+
+The [current synthetic test](../docs/rolling-accounts.md) checks the fixes.
+Its membership history ends in December 2020, it assumes a fixed panel
+and known weekday calendar, and its immediate-or-cancel model can suppress
+all slippage. The independent test accounts have no exit trades between
+them. A continuous strategy would have different costs and holdings.
+
+A position check at the decision close cannot bound the marked value after
+a price change or commission. The single-run budget can leave holdings
+untouched for most of the path. The alternative borrowing bills hold
+quantities fixed.
 
 ## Benchmark dates
 

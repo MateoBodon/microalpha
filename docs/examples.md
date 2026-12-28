@@ -2,7 +2,7 @@
 
 Run these commands from the repository root with this checkout installed
 in a fresh Python 3.10–3.13 environment. They use the published report
-and synthetic fixtures. Generated examples go under `scratch/`.
+and synthetic fixtures. The examples below write to `artifacts/_local/`.
 
 ## Challenge the verifier
 
@@ -20,66 +20,83 @@ Without a source CSV, `source_replayed` is false.
 ## Generate a synthetic receipt
 
 ```bash
-python -m microalpha audit-demo --out scratch/audit
-python -m microalpha verify scratch/audit
+python -m microalpha audit-demo --out artifacts/_local/audit
+python -m microalpha verify artifacts/_local/audit
 ```
 
-[Audit Lab](audit-lab.md) writes directly into `scratch/audit`. Its
+[Audit Lab](audit-lab.md) writes directly into `artifacts/_local/audit`. Its
 verification scope is `receipt_hashes_only`. To inspect the experiments,
 read the results from `audit-demo`. The hash check alone cannot tell
 whether the experiment used the right decision time.
 
 ## Run the sample portfolio
 
-The sample uses six synthetic symbols. This Bash example saves the run
-metadata, extracts the exact output directory and renders the report there.
-
 ```bash
-mkdir -p scratch
-python -m microalpha run --config configs/flagship_sample.yaml \
-  --out scratch/runs > scratch/run.json
-run_dir=$(python -c 'import json, sys; print(json.load(sys.stdin)["artifacts_dir"])' < scratch/run.json)
-python -m microalpha report --artifact-dir "$run_dir" \
-  --summary-out "$run_dir/summary.md"
+make sample
+make report
 ```
 
-Open `summary.md` in the directory printed by `report`. Compare a fill in
-`trades.jsonl` with the balance in `equity_curve.csv`. The accounting
-check lives in `integrity.json`. Each `run` creates a new child directory,
-so a second run preserves the first. The small `scratch/run.json` file
-points to the latest one.
+Open `summary.md` in the new directory under `artifacts/_local/single`.
+The whole account trades under a $1 million turnover limit. Watch what
+happens after 2 July 2020, the date of the final fill.
+
+[![The balance rose and then fell long after the last trade.](assets/last-fill.svg)](assets/last-fill.svg)
+
+The account spends another 364 observations holding its positions.
+Borrowing those shares costs far more than the commissions. The
+[borrowing comparison](rolling-accounts.md#when-the-trades-stop) holds
+the trades fixed to isolate the difference.
 
 ## Inspect fold boundaries
 
-Use this walk-forward example to diagnose how the evaluator joins folds.
-It chooses parameters on each training window and starts each test with
-fresh cash. The aggregate return series can include jumps caused by those
-resets. Avoid using it to judge performance.
+Use these commands to create a new rolling simulation with seven tests
+and render it. Each test starts with fresh cash.
 
 ```bash
-mkdir -p scratch
-python -m microalpha wfv --config configs/wfv_flagship_sample.yaml \
-  --out scratch/rolling > scratch/rolling.json
-python - <<'PY'
-import json
-from pathlib import Path
-
-import pandas as pd
-
-run = json.loads(Path("scratch/rolling.json").read_text())
-folds = run["folds"]
-equity = pd.read_csv(Path(run["artifacts_dir"]) / "equity_curve.csv")
-dates = pd.to_datetime(equity["timestamp"], unit="ns")
-for left, right in zip(folds, folds[1:]):
-    if left["test_end"] == right["test_start"]:
-        boundary = pd.Timestamp(right["test_start"])
-        pair = equity.loc[dates >= boundary, "equity"].iloc[:2]
-        print(boundary.date(), pair.round(2).tolist())
-PY
+make wfv
+make report-wfv
 ```
 
-The first pair of test windows shares September 11, 2020. The printed
-balances show the retained close on that date and the next observation
-after the restart. The second balance returns to 1,000,000. This check
-concerns the rolling evaluator. The [market ledger](market-case.md) uses
-one continuous strategy history with annual summaries.
+The report lives with the run under `artifacts/_local/folds`.
+The two Make report targets choose the latest timestamped run name in
+their respective folders. To report a particular run, pass its exact
+directory to `python -m microalpha report --artifact-dir`.
+
+Here is an independent calculation using just the equity file. The
+first number on each line compares balances across accounts. The second
+uses the opening cash in the new account.
+
+```python
+import csv
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+run = max(p for p in Path("artifacts/_local/folds").iterdir() if p.is_dir())
+with (run / "equity_curve.csv").open() as f:
+    rows = list(csv.DictReader(f))
+
+linked = Decimal(100)
+previous = None
+for row in rows:
+    local = Decimal(row["local_equity"])
+    start = Decimal(row["opening_cash"])
+    restart = previous is None or row["fold_id"] != previous["fold_id"]
+    if not restart:
+        start = Decimal(previous["local_equity"])
+    earned = local / start - 1
+    linked *= 1 + earned
+    if restart and previous is not None:
+        seconds = int(row["timestamp"]) // 1_000_000_000
+        day = datetime.fromtimestamp(seconds, timezone.utc).date()
+        apparent = local / Decimal(previous["local_equity"]) - 1
+        print(day, f"{apparent:+.2%}", f"{earned:+.2%}")
+    previous = row
+
+print(f"Linked close {linked:.2f}")
+```
+
+The second restart prints `2020-11-13 +7.23% +0.00%`. The linked index
+ends at 89.92. [Check the six dates](assets/folds.html) against your
+output. For the market-order comparison, use the
+[full reader build](rolling-accounts.md#run-it-locally).

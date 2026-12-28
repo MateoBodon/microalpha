@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+- Fixed overlapping test dates and reset gains in rolling accounts.
+  The bundled example now has seven complete tests through September
+  2021. Preserve the earlier reports as historical records.
+- Added a strict daily panel with prior membership, warmup history,
+  decision timestamps, execution after the decision and joint position
+  limits. Added checks for capital, financing, turnover and solvency.
+- Added [a reader](docs/assets/folds.html) and
+  [reconstruction instructions](docs/rolling-accounts.md) for the
+  synthetic accounts. The training draws stay separate from test returns.
+- Moved the sample Make outputs to `artifacts/_local`. Each report now
+  defaults to its run directory. The new single-account summary distinguishes
+  resampled Sharpe ratios, the cost of a fill and the cost of holding a short.
+  Earlier summaries remain available at their original paths.
+
 - Added `microalpha replay-test` and independent market ledger verification,
   including optional calibration replay from a trusted CSV with `verify --input`.
 - Distinguished v0.3 total-return ratios from daily cash-relative Sharpe.

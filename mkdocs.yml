@@ -11,6 +11,7 @@ theme:
 nav:
   - Home: index.md
   - Market Risk Case: market-case.md
+  - Rolling accounts: rolling-accounts.md
   - Audit Lab: audit-lab.md
   - Architecture: architecture.md
   - API & CLI: api.md

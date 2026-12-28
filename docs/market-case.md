@@ -173,9 +173,9 @@ lookback stays at 21 sessions. For the selection test, the 42-, 63- and
 minus the static return is centered under the null. The same dates are
 resampled for every candidate.
 
-The separate [rolling simulator](leakage-safety.md) starts new accounts
-in different windows. Its historical output has a cash reset error. The
-annual summaries here do not restart the portfolio.
+The [rolling simulator](rolling-accounts.md) starts a new account for
+each test. Its linked index excludes the new deposits. The annual summaries
+here all belong to one continuing portfolio.
 
 ## Data lineage
 

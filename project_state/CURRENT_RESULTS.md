@@ -9,6 +9,18 @@ commands:
 
 # Current Results
 
+## Seven synthetic test accounts
+
+The [rolling example](../docs/rolling-accounts.md) uses 315 distinct
+weekdays. The linked index ends at 89.92, compared with 89.40 after
+repricing the same fills and 89.22 after a full market-order rerun.
+Treat those as regression checks on invented inputs.
+
+The separate single account made its last trade 364 marks before the end.
+Borrowing made up 99.92% of recorded costs. No new research data entered
+either demonstration. The historical reports and the market study retain
+their original figures.
+
 ## December 2026 review
 
 **Keep the historical rolling and flagship examples below out of
