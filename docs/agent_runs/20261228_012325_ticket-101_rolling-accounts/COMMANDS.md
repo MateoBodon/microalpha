@@ -2,7 +2,7 @@
 
 Follow the [pinned setup](../../index.md#try-the-checks) in a new
 checkout. The code revision tested here is
-[621d34b8607326e67466de60f88172ee02cb2535](https://github.com/MateoBodon/microalpha/tree/621d34b8607326e67466de60f88172ee02cb2535).
+[094d591108efa1d8b29e6300f601c09ab40aeaf6](https://github.com/MateoBodon/microalpha/tree/094d591108efa1d8b29e6300f601c09ab40aeaf6).
 Keep the initial sparse selection fixed throughout the run.
 
 ```bash

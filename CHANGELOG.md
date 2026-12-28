@@ -16,6 +16,9 @@ All notable changes to this project will be documented in this file. The format 
 - Moved the sample Make outputs to `artifacts/_local`. Each report now
   defaults to its run directory. The new single-account summary distinguishes
   resampled Sharpe ratios, the cost of a fill and the cost of holding a short.
+- The strict daily report compares cash and a passive index on the
+  account calendar. Cost scenarios use the same ratio conventions as
+  the account. Rebuild the sample to save its companion control file.
   Earlier summaries remain available at their original paths.
 
 - Added `microalpha replay-test` and independent market ledger verification,

@@ -184,16 +184,24 @@ manifests include the checkout, output paths and run time, so copies
 from two machines can differ. The check above uses the portable ledgers.
 
 For a fuller challenge, install the development dependencies and run the
-two sample test files. The [initial checkout](index.md) includes them.
+three test files below. The [initial checkout](index.md) includes them.
 
 ```bash
 python -m pip install '.[dev]'
-python -m pytest -q -o addopts= tests/test_sample_fold_audit.py tests/test_runner_flagship.py
+python -m pytest -q -o addopts= tests/test_sample_fold_audit.py tests/test_runner_flagship.py tests/test_reporting_robustness.py
 ```
 
-The [test reference](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/tests/fold_reference.py)
+The [test reference](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/tests/fold_reference.py)
 regenerates the strategy decisions with a separate numerical implementation.
 The first program above uses the trades the simulator actually recorded.
+
+The single-account test also rebuilds the passive index with decimal
+arithmetic. On each date after entry, divide each closing price by
+its 4 February price, average the six ratios and multiply by the
+opening balance. The test checks every mark. Removing the control file
+or changing its contents must stop the report before it replaces any
+output. The digest checks consistency within this folder. Anyone able
+to replace both the manifest and the file can replace the digest too.
 
 ## Event simulations
 

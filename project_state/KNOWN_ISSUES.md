@@ -31,6 +31,16 @@ a price change or commission. The single-run budget can leave holdings
 untouched for most of the path. The alternative borrowing bills hold
 quantities fixed.
 
+An earlier draft of the strict daily report compared only the cash
+endpoint. The full comparison now requires the matching control file.
+Use a fresh run for that table and overlay. Its long-only reference
+assumes fractional shares and no costs. The results do not measure
+skill or adjust for differences in exposure.
+
+A separate cost calculation used to divide by variation at the scale
+of price rounding. The scenarios now use the same account metrics as the
+headline. Read zero Sharpe for a flat series as a display convention.
+
 ## Benchmark dates
 
 The historical active harness writes a fixed July 2026 measurement date.

@@ -124,6 +124,12 @@ A fresh call reserves a new run directory. An incomplete simulation leaves
 `run_invalid` set in the manifest. Keep its files for diagnosis.
 
 The default single-run summary is `summary.md` inside that directory.
+Strict daily runs also save `daily_controls.json`. It contains cash and
+passive index levels for the same dates, plus the list, decision and
+entry dates. Keep it with the run. The report checks its digest, panel
+identity and calendar before drawing the comparison. A run with no
+prior membership and later entry close cannot produce this comparison.
+
 For `linked_independent_folds_v1` the report writes `linked_report.md`
 and `linked_wealth.png`. It refuses a pooled bootstrap chart because the
 saved draws come from different training windows.

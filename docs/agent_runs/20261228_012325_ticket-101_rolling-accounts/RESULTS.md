@@ -21,6 +21,24 @@ occurred after $999,971.04 of turnover. The next 364 marks include the
 full peak-to-trough decline. A change in the borrowing bill can reverse
 the sign of the result at otherwise fixed fills.
 
+## What the pull request caught
+
+The first report compared the ending balance to idle cash but skipped
+the full baseline section. Both paths now span the entire ledger. The
+passive index uses the latest list available before a decision on
+3 February 2020. It buys at the next close. Independent decimal arithmetic
+matched all 495 passive levels within a millionth of a dollar. Total
+returns were −3.99% for the gross index, −1.14% for the net account and
+zero for idle cash. The index has different exposure and costs.
+
+A second case used four balances given by `100 * 1.0001**i` for
+`i = 1, 2, 3, 4`. The original cost comparison gave a Sharpe ratio
+above 17 trillion where the account printed zero. The only dispersion
+came from rounding. The same issue reached the bootstrap distribution.
+The shared rule now treats a range within eight units in the last place
+at the gross-return scale as flat. The account still grows. Rebuilding a
+summary on its own also checks the cost grid against the ledger.
+
 ## Stops and limits
 
 - The first test run surfaced an earlier solvency failure. A quadratic

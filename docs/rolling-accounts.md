@@ -18,9 +18,10 @@ and you find none. The return that day was zero.
 This exercise uses six invented securities. Every test starts with $1 million
 in cash. For the first return, divide the first marked balance by that
 opening cash and subtract one. After that, use yesterday's close **in the
-same account**. Multiply an index by one plus each day's return.
+same account**. Start the index at 100. Multiply it by one plus each
+day’s return.
 
-| Test | Closing balance | Return in that account | Index from 100 |
+| Test | Closing balance | Return | Index |
 | --- | ---: | ---: | ---: |
 | 10 Jul – 10 Sep 2020 | $1,043,553.35 | +4.36% | 104.36 |
 | 11 Sep – 12 Nov | $932,556.45 | −6.74% | 97.32 |
@@ -90,7 +91,7 @@ long and short selections.
 
 This check applies before fees or price changes. It cannot guarantee
 future leverage or an exit price. The
-[order examples](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/tests/test_rebalance_admission.py)
+[order examples](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/tests/test_rebalance_admission.py)
 include partial fills, reversals and outstanding exits.
 
 ## How much did the fill assumption matter?
@@ -146,13 +147,13 @@ text.
 
 ## How to challenge the result
 
-The [cash replay](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/scripts/audit_sample_folds.py)
+The [cash replay](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/scripts/audit_sample_folds.py)
 uses the Python standard library. It starts each account from cash, charges
 the daily borrow rate on carried shorts, books each signed fill and checks
 balances, inventory, exposure and returns. It also rebuilds the ranking
 from the stored training panel and counts exceedances in the saved draws.
 
-The [reader builder](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/scripts/build_fold_reader.py)
+The [reader builder](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/scripts/build_fold_reader.py)
 reconstructs the draws separately. Each training window uses 800 stationary
 bootstrap draws with expected block length 20. All four centered candidates
 share the sampled dates on a draw. The random generator restarts with the
@@ -164,13 +165,13 @@ A swap within a window can preserve the p-value while failing this test.
 These tests concern each **training** window. Pooling the maxima would
 give no valid significance test for the linked returns.
 
-The [second strategy implementation](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/tests/fold_reference.py)
+The [second strategy implementation](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/tests/fold_reference.py)
 uses a different solver for the risk allocation. Across the two runs it
 checks 7,616 training returns, 630 test returns and 260 fills. It shares
 the input panel and the stated assumptions. A matching result cannot
 validate the assumptions against an exchange.
 
-A separate [calendar test](https://github.com/MateoBodon/microalpha/blob/621d34b8607326e67466de60f88172ee02cb2535/tests/test_sample_fold_audit.py)
+A separate [calendar test](https://github.com/MateoBodon/microalpha/blob/094d591108efa1d8b29e6300f601c09ab40aeaf6/tests/test_sample_fold_audit.py)
 uses five complete tests through 20 May 2021, then a final interval from
 1 July to 24 November. The first 225 observations match the seven-window
 run. Another replay checks 105 observations and 44 fills in the final
@@ -191,13 +192,40 @@ drawdown occurred during that stretch.
 Commissions cost $12.18. Borrowing shares cost $16,086.46. Here is the
 closing profit or loss if only the borrowing bill changes.
 
-| No charge | Half | Recorded | Double |
-| ---: | ---: | ---: | ---: |
-| +$4,710.38 | −$3,332.85 | −$11,376.08 | −$27,462.54 |
+| Borrow rate | Bill | Gain or loss |
+| --- | ---: | ---: |
+| Zero | $0.00 | +$4,710.38 |
+| Half | $8,043.23 | −$3,332.85 |
+| Recorded | $16,086.46 | −$11,376.08 |
+| Double | $32,172.91 | −$27,462.54 |
 
+The figures are rounded after scaling the charges.
 This comparison fixes every fill. A new simulation at different rates
 could change the orders. The $28.96 left under the turnover limit
 cannot, on its own, explain why every later target produced no order.
+
+### How would a simpler choice have done?
+
+Over the same 495 closes, cash paid no interest and kept the full
+million. The account lost 1.14% after costs. Buying every name on
+the first available list lost more, even before costs. The last column
+shows the largest decline from a previous high.
+
+| Choice | Balance | Return | Worst fall |
+| --- | ---: | ---: | ---: |
+| Cash | $1,000,000.00 | 0.00% | 0.00% |
+| Account, net | $988,623.92 | −1.14% | 20.00% |
+| Index, gross | $960,075.84 | −3.99% | 23.38% |
+
+The first list is dated Friday 31 January 2020. Monday is the first
+decision close with an older list. At Tuesday’s close, 4 February, the
+price index divides the money equally among those six names. It holds
+the resulting shares to the end. It earns zero before entry.
+
+This comparison gives the loss some context. The index is long only,
+uses fractional shares and pays no fees. The account can hold shorts,
+pay for borrowing and leave part of its capital idle. Those differences
+alone could change the result.
 
 OpenAI Codex implemented the repairs, built the reader and performed
 these checks on synthetic data. The [market study](market-case.md) has

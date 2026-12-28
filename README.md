@@ -38,7 +38,7 @@ predates the verifier. The package with the same name on PyPI is unrelated.
 git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
 git sparse-checkout set src scripts tests docs/assets/market_case docs/assets/audit_lab configs data/sample
-git checkout --detach 621d34b8607326e67466de60f88172ee02cb2535
+git checkout --detach 094d591108efa1d8b29e6300f601c09ab40aeaf6
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install .

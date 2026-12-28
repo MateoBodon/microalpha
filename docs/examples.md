@@ -47,6 +47,10 @@ Borrowing those shares costs far more than the commissions. The
 [borrowing comparison](rolling-accounts.md#when-the-trades-stop) holds
 the trades fixed to isolate the difference.
 
+The upper panel of `equity_curve.png` adds two alternatives. Cash stays
+at $1 million. The six-name index finishes at $960,075.84 before costs.
+The account finishes between them. [See when the index buys](rolling-accounts.md#how-would-a-simpler-choice-have-done).
+
 ## Inspect fold boundaries
 
 Use these commands to create a new rolling simulation with seven tests

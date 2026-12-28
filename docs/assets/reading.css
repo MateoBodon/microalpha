@@ -45,6 +45,8 @@
   background: #fffffc;
   font-size: .86em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .md-typeset table:not([class]) th {
   min-width: 0;
@@ -52,6 +54,8 @@
   font-weight: 620;
 }
 .md-typeset table:not([class]) :is(th, td) { padding: .75em .88em; }
+.md-typeset table:not([class]) td[style*="right"] { white-space: nowrap; }
+.md-typeset table:not([class]) code { overflow-wrap: anywhere; }
 .md-typeset code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
 .md-typeset pre { margin-inline: 0; }
 .md-typeset pre > code {

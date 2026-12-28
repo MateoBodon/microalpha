@@ -6,6 +6,10 @@
 [interactive comparison](docs/assets/folds.html). Fresh cash stays out of
 the test returns. The new checks also distinguish an order decision from
 its monthly label and an increase in a short from the sale of a long.
+Review caught an incomplete comparison and a near-constant return
+series with contradictory Sharpe ratios. The single-account table
+and chart now use a dated, passive basket and idle cash. Repricing
+the same trades uses the account metric definitions.
 The next entry describes the preserved failure before this change.
 
 [Replay and guide checks](docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
