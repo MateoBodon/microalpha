@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -10,6 +11,7 @@ from typing import Mapping, Sequence
 import pandas as pd
 import yaml
 
+from microalpha.manifest import load_manifest
 from microalpha.market_metadata import SymbolMeta, load_symbol_meta
 from microalpha.risk_stats import sharpe_stats
 
@@ -53,66 +55,84 @@ def compute_cost_sensitivity(
     multipliers: Sequence[float] = DEFAULT_MULTIPLIERS,
     periods_per_year: int = 252,
 ) -> Mapping[str, object]:
-    """Ex‑post cost scaling over an existing equity curve and trade log.
+    """Change trading costs on one account while holding every fill fixed.
 
-    Costs are estimated from recorded commissions and slippage; borrow fees are
-    currently unavailable in logs and therefore excluded (noted in output).
-    No re-simulation is performed – returns are adjusted by scaling the
-    per-period cost fraction.
+    Additional charges reduce cash at the fill timestamp. Their dollar effect
+    persists at every later mark. Borrowing fees stay in the original path.
     """
-
-    artifact_dir = Path(artifact_dir)
-    equity_path = artifact_dir / "equity_curve.csv"
-    trades_path = _resolve_trades_path(artifact_dir)
-
-    equity_df = pd.read_csv(equity_path)
-    if "returns" not in equity_df.columns:
-        equity_df["returns"] = equity_df["equity"].pct_change().fillna(0.0)
-
-    returns = equity_df["returns"].astype(float)
-    timestamps = pd.to_datetime(equity_df["timestamp"])
-    dates = timestamps.dt.normalize()
-    prev_equity = equity_df["equity"].shift(1).fillna(equity_df["equity"].iloc[0])
-
-    trades_df = _load_trades(trades_path)
-    if trades_df.empty:
-        cost_by_day = pd.Series(dtype=float)
-        commission_total = 0.0
-        slippage_total = 0.0
-    else:
-        trades_df["timestamp"] = pd.to_datetime(trades_df["timestamp"])
-        trades_df["date"] = trades_df["timestamp"].dt.normalize()
-        trades_df["notional"] = trades_df["price"].abs() * trades_df["qty"].abs()
-        trades_df["commission"] = trades_df.get("commission", 0.0).astype(float)
-        trades_df["slippage_cost"] = (
-            trades_df.get("slippage", 0.0).astype(float).abs() * trades_df["qty"].abs()
+    folder = Path(artifact_dir)
+    ledger = pd.read_csv(folder / "equity_curve.csv")
+    if {"fold_id", "opening_cash", "local_equity"}.intersection(ledger):
+        raise ValueError(
+            "Cannot pool local costs across independently funded accounts."
         )
-        commission_total = float(trades_df["commission"].sum())
-        slippage_total = float(trades_df["slippage_cost"].sum())
-        cost_by_day = (
-            trades_df.groupby("date")[["commission", "slippage_cost"]].sum().sum(axis=1)
+    stamps = pd.to_datetime(ledger["timestamp"])
+    if (
+        ledger.empty
+        or stamps.isna().any()
+        or not stamps.is_unique
+        or not stamps.is_monotonic_increasing
+    ):
+        raise ValueError("Expected unique, ordered marks.")
+    equity = ledger["equity"].astype(float)
+    if any(not math.isfinite(e) or e <= 0 for e in equity):
+        raise ValueError("Invalid equity.")
+    returns = (
+        ledger["returns"].astype(float)
+        if "returns" in ledger
+        else equity.pct_change().fillna(0.0)
+    )
+    if any(not math.isfinite(r) or r <= -1 for r in returns):
+        raise ValueError("Invalid returns.")
+    opening = equity.iloc[0] / (1 + returns.iloc[0])
+    if not math.isfinite(opening) or opening <= 0:
+        raise ValueError("Invalid opening value.")
+    if not all(
+        math.isclose(r, v, abs_tol=1e-12, rel_tol=1e-10)
+        for r, v in zip(
+            returns, equity / equity.shift(fill_value=opening) - 1, strict=True
         )
-
+    ):
+        raise ValueError("The return stream does not match the marks.")
+    trades_df = _load_trades(_resolve_trades_path(folder))
+    costs = pd.Series(0.0, index=stamps)
+    commission_total = slippage_total = 0.0
+    if not trades_df.empty:
+        times = pd.to_datetime(trades_df["timestamp"])
+        if not times.isin(stamps).all():
+            raise ValueError("A fill does not have a corresponding equity mark.")
+        fees = trades_df.get(
+            "commission", pd.Series(0.0, index=trades_df.index)
+        ).astype(float)
+        slip = trades_df.get("slippage", pd.Series(0.0, index=trades_df.index)).astype(
+            float
+        )
+        charges = (slip * trades_df["qty"].astype(float)).abs()
+        if not all(math.isfinite(x) for x in [*fees, *charges]):
+            raise ValueError("Expected finite transaction costs.")
+        commission_total = float(fees.sum())
+        slippage_total = float(charges.sum())
+        costs = (fees + charges).groupby(times).sum().reindex(stamps, fill_value=0.0)
+    running = costs.cumsum().to_numpy()
     borrow_total = None
-    metrics_path = artifact_dir / "metrics.json"
+    metrics_path = folder / "metrics.json"
     if metrics_path.exists():
-        try:
-            metrics_payload = json.loads(metrics_path.read_text(encoding="utf-8"))
-            borrow_total = metrics_payload.get(
-                "borrow_cost_total"
-            ) or metrics_payload.get("borrow_total")
-            if borrow_total is not None:
-                borrow_total = float(borrow_total)
-        except (OSError, ValueError, TypeError):
-            borrow_total = None
-
-    per_day_cost = cost_by_day.reindex(dates).fillna(0.0).to_numpy()
+        payload = json.loads(metrics_path.read_text(encoding="utf-8"))
+        value = payload.get("borrow_cost_total", payload.get("borrow_total"))
+        if value is not None:
+            borrow_total = float(value)
+            if not math.isfinite(borrow_total):
+                raise ValueError("Expected finite borrowing costs.")
     base_metrics = _metrics_from_returns(returns, periods_per_year=periods_per_year)
 
     grid = []
     for multiplier in multipliers:
-        adjustment = (multiplier - 1.0) * (per_day_cost / prev_equity.to_numpy())
-        adjusted_returns = returns - adjustment
+        if not math.isfinite(multiplier) or multiplier < 0:
+            raise ValueError("Use finite, nonnegative cost multipliers.")
+        marks = equity - (multiplier - 1) * running
+        if any(not math.isfinite(x) or x <= 0 for x in marks):
+            raise ValueError("Cost scenario exhausts the account.")
+        adjusted_returns = marks / marks.shift(fill_value=opening) - 1
         metrics = _metrics_from_returns(
             adjusted_returns, periods_per_year=periods_per_year
         )
@@ -120,6 +140,7 @@ def compute_cost_sensitivity(
         grid.append(
             {
                 "multiplier": float(multiplier),
+                "final_equity": float(marks.iloc[-1]),
                 "sharpe_ratio": metrics["sharpe_ratio"],
                 "max_drawdown": metrics["max_drawdown"],
                 "cagr": metrics["cagr"],
@@ -130,10 +151,7 @@ def compute_cost_sensitivity(
 
     return {
         "method": "ex_post_cost_scaling",
-        "description": (
-            "Scales recorded commissions and slippage; borrow costs (if present) "
-            "are logged separately and not scaled. No re-simulation performed."
-        ),
+        "description": "Change commission and slippage at each fill. Quantities, later trades and borrowing charges remain fixed.",
         "multipliers": [float(m) for m in multipliers],
         "baseline": base_metrics,
         "grid": grid,
@@ -162,7 +180,7 @@ def _metrics_from_returns(
     sharpe = float(sharpe_summary["sharpe"])
 
     curve = (1.0 + returns).cumprod()
-    running_max = curve.cummax()
+    running_max = curve.cummax().clip(lower=1.0)
     drawdown = (running_max - curve) / running_max
     max_dd = float(drawdown.max() if not drawdown.empty else 0.0)
 
@@ -190,7 +208,21 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
     artifact_dir = Path(artifact_dir)
     config_path = _resolve_config_path(artifact_dir)
     config = _load_config(config_path) if config_path else {}
-    meta_path = _resolve_meta_path(config_path, config)
+    receipt = load_manifest(artifact_dir, required=False) or {}
+    details = receipt.get("config_summary", {})
+    fixed = details.get("fixed_costs") if details.get("strict_daily") is True else None
+    if fixed is not None and (
+        type(fixed) is not bool or receipt.get("run_invalid") is not False
+    ):
+        raise ValueError("Cannot read coverage from an incomplete daily run.")
+    # Strict validation requires all three fields for every symbol in the
+    # panel. Never look up their availability again in today's working tree.
+    meta_path = _resolve_meta_path(config_path, config) if fixed is None else None
+    source = (
+        "fixed input checked at run time"
+        if fixed
+        else (meta_path.name if meta_path else None)
+    )
 
     symbol_meta = {}
     if meta_path and meta_path.exists():
@@ -200,7 +232,7 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
     trades_df = _load_trades(trades_path)
     if trades_df.empty:
         return {
-            "meta_source": str(meta_path) if meta_path else None,
+            "meta_source": source,
             "coverage": {},
             "totals": {},
             "fallback_top": [],
@@ -209,8 +241,23 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
         }
 
     trades_df["notional"] = trades_df["price"].abs() * trades_df["qty"].abs()
-    trades_df["short_side"] = trades_df["qty"] < 0
-
+    # A sale may just reduce a long. Only quantity beyond flat opens a short.
+    outstanding: dict[str, float] = {}
+    added = []
+    for fill in trades_df.to_dict("records"):
+        name = str(fill["symbol"]).upper()
+        old = outstanding.get(name, 0.0)
+        q, price = float(fill["qty"]), float(fill["price"])
+        new = old + q
+        if not all(math.isfinite(x) for x in (price, q, new)) or price <= 0:
+            raise ValueError("Invalid signed fill.")
+        if "inventory" in fill and not math.isclose(
+            float(fill["inventory"]), new, rel_tol=0.0, abs_tol=1e-8
+        ):
+            raise ValueError("Inventory does not reconcile from a flat start.")
+        added.append(max(0.0, -new - max(0.0, -old)) * price)
+        outstanding[name] = new
+    trades_df["short_added"] = added
     coverage_records: list[dict[str, object]] = []
     for row in trades_df.itertuples(index=False):
         symbol = str(getattr(row, "symbol")).upper()
@@ -219,16 +266,22 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
             {
                 "symbol": symbol,
                 "notional": float(getattr(row, "notional")),
-                "short_side": bool(getattr(row, "short_side")),
-                "has_adv": meta.adv is not None,
-                "has_spread": meta.spread_bps is not None,
-                "has_borrow": meta.borrow_fee_annual_bps is not None,
+                "short_added": float(getattr(row, "short_added")),
+                "has_adv": fixed if fixed is not None else meta.adv is not None,
+                "has_spread": (
+                    fixed if fixed is not None else meta.spread_bps is not None
+                ),
+                "has_borrow": (
+                    fixed
+                    if fixed is not None
+                    else meta.borrow_fee_annual_bps is not None
+                ),
             }
         )
 
     frame = pd.DataFrame(coverage_records)
     total_notional = float(frame["notional"].sum())
-    short_notional = float(frame.loc[frame["short_side"], "notional"].sum())
+    short_notional = float(frame["short_added"].sum())
 
     def _pct(mask: pd.Series) -> float | None:
         denom = total_notional
@@ -239,10 +292,7 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
     adv_pct = _pct(frame["has_adv"])
     spread_pct = _pct(frame["has_spread"])
     borrow_pct = (
-        float(
-            frame.loc[frame["short_side"] & frame["has_borrow"], "notional"].sum()
-            / max(short_notional, 1e-9)
-        )
+        float(frame.loc[frame["has_borrow"], "short_added"].sum() / short_notional)
         if short_notional > 0
         else None
     )
@@ -251,7 +301,7 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
         frame.assign(
             missing_adv=~frame["has_adv"],
             missing_spread=~frame["has_spread"],
-            missing_borrow=frame["short_side"] & ~frame["has_borrow"],
+            missing_borrow=(frame["short_added"] > 0) & ~frame["has_borrow"],
         )
         .groupby("symbol")[
             ["notional", "missing_adv", "missing_spread", "missing_borrow"]
@@ -265,19 +315,30 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
     )
     missing = missing.sort_values("trade_notional", ascending=False)
 
-    fallback_top = []
-    for sym, row in missing.head(10).iterrows():
+    fallback_top: list[dict[str, object]] = []
+    for sym, details in missing.iterrows():
+        if len(fallback_top) == 10:
+            break
+        if not any(
+            details[k]
+            for k in (
+                "notional_missing_adv",
+                "notional_missing_spread",
+                "notional_missing_borrow",
+            )
+        ):
+            continue
         fallback_top.append(
             {
                 "symbol": sym,
-                "missing_adv_trades": int(row["notional_missing_adv"]),
-                "missing_spread_trades": int(row["notional_missing_spread"]),
-                "missing_borrow_trades": int(row["notional_missing_borrow"]),
+                "missing_adv_trades": int(details["notional_missing_adv"]),
+                "missing_spread_trades": int(details["notional_missing_spread"]),
+                "missing_borrow_trades": int(details["notional_missing_borrow"]),
             }
         )
 
     return {
-        "meta_source": str(meta_path) if meta_path else None,
+        "meta_source": source,
         "coverage": {
             "pct_notional_with_adv": adv_pct,
             "pct_notional_with_spread": spread_pct,
@@ -291,8 +352,7 @@ def compute_metadata_coverage(artifact_dir: Path | str) -> Mapping[str, object]:
         "fallback_top": fallback_top,
         "defaults": _extract_defaults(config),
         "note": (
-            "Coverage based on metadata CSV (if provided). Missing values imply "
-            "default ADV/spread/borrow costs were used by the simulator."
+            "Borrow coverage counts only newly opened or increased shorts, using signed fills from a flat start. A sale of a long position does not require borrowing."
         ),
     }
 
@@ -310,10 +370,7 @@ def _load_trades(trades_path: Path) -> pd.DataFrame:
                 line = line.strip()
                 if not line:
                     continue
-                try:
-                    records.append(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
+                records.append(json.loads(line))
         return pd.DataFrame(records)
 
     return pd.read_csv(trades_path)
@@ -372,11 +429,8 @@ def _extract_defaults(config: Mapping[str, object]) -> Mapping[str, float | None
         if isinstance(exec_block, Mapping):
             slippage = exec_block.get("slippage")
             if isinstance(slippage, Mapping):
-                return (
-                    float(slippage.get(key))
-                    if slippage.get(key) is not None
-                    else default
-                )
+                value = slippage.get(key)
+                return float(value) if value is not None else default
         return default
 
     return {

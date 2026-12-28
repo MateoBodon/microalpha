@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -127,28 +128,13 @@ def _integrity_reasons(payload: Mapping[str, object]) -> list[str]:
     return reasons
 
 
-def _flatten_bootstrap(path: Path) -> tuple[list[float], float | None]:
-    payload = _load_json(path)
-    if isinstance(payload, dict):
-        dist = payload.get("distribution") or []
-        return [float(x) for x in dist], (
-            float(payload["p_value"]) if "p_value" in payload else None
-        )
-    if isinstance(payload, list):
-        if payload and isinstance(payload[0], (int, float)):
-            return [float(x) for x in payload], None
-        samples: list[float] = []
-        p_values: list[float] = []
-        for entry in payload:
-            if not isinstance(entry, dict):
-                continue
-            dist = entry.get("distribution") or []
-            samples.extend(float(x) for x in dist)
-            if "p_value" in entry and entry["p_value"] is not None:
-                p_values.append(float(entry["p_value"]))
-        p_value = sum(p_values) / len(p_values) if p_values else None
-        return samples, p_value
-    return [], None
+def _draws(path: Path) -> list[float]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or any(
+        type(x) not in (float, int) or not math.isfinite(x) for x in data
+    ):
+        raise ValueError("Expected a single account's numeric Sharpe draws.")
+    return [float(x) for x in data]
 
 
 def _format_pct(value: float | None) -> str:
@@ -157,10 +143,15 @@ def _format_pct(value: float | None) -> str:
     return f"{value * 100:.2f}%"
 
 
+def _cash(amount: float, *, show_gain: bool = False) -> str:
+    sign = "−" if amount < 0 else "+" if show_gain and amount else ""
+    return f"{sign}${abs(amount):,.2f}"
+
+
 def _format_currency(value: float | None) -> str:
     if value is None:
         return "n/a"
-    return f"${value:,.0f}"
+    return _cash(value)
 
 
 def _render_exposures(exposures_path: Path | None, top_n: int) -> str:
@@ -176,14 +167,154 @@ def _render_exposures(exposures_path: Path | None, top_n: int) -> str:
         weight = float(getattr(row, "weight"))
         lines.append(
             f"| {getattr(row, 'symbol')} | {getattr(row, 'qty'):.0f} | "
-            f"${getattr(row, 'market_value'):,.0f} | {weight * 100:.2f}% |"
+            f"{_cash(getattr(row, 'market_value'))} | {weight * 100:.2f}% |"
         )
     return "\n".join(lines)
 
 
+def _daily_activity(
+    folder: Path, config: Mapping, metrics: Mapping[str, object]
+) -> list[str]:
+    """Explain the difference between holding positions and placing orders."""
+    integrity = _load_json(folder / "integrity.json")
+    if integrity.get("ok") is not True:
+        raise ValueError("Account failed the integrity check.")
+    ledger = pd.read_csv(folder / "equity_curve.csv")
+    stamps = ledger["timestamp"].astype("int64")
+    if ledger.empty or not stamps.is_unique or not stamps.is_monotonic_increasing:
+        raise ValueError("Single account needs ordered marks.")
+    begin, end = pd.to_datetime([stamps.iloc[0], stamps.iloc[-1]], unit="ns")
+    equity = ledger.equity.astype(float)
+    opening = float(config["opening_cash"])
+    if (
+        not math.isfinite(opening)
+        or opening <= 0
+        or any(not math.isfinite(x) or x <= 0 for x in equity)
+    ):
+        raise ValueError("Invalid daily mark.")
+    prior = equity.shift(1, fill_value=opening)
+    if not all(
+        math.isclose(r, expected, abs_tol=1e-12, rel_tol=1e-10)
+        for r, expected in zip(ledger.returns, equity / prior - 1, strict=True)
+    ):
+        raise ValueError("Daily returns disagree with account marks.")
+    fills = [
+        json.loads(line)
+        for line in (folder / "trades.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    tail = 0
+    timestamps = [f["timestamp"] for f in fills]
+    if (
+        any(type(t) is not int for t in timestamps)
+        or timestamps != sorted(timestamps)
+        or not set(timestamps).issubset(set(stamps))
+    ):
+        raise ValueError("Fill clock outside the account ledger.")
+    turnover = math.fsum(abs(f["price"] * f["qty"]) for f in fills)
+    totals = {
+        "total_turnover": turnover,
+        "num_trades": len(fills),
+        "traded_days": len(set(timestamps)),
+        "commission_total": math.fsum(f["commission"] for f in fills),
+        "slippage_total": math.fsum(abs(f["slippage"] * f["qty"]) for f in fills),
+        "final_equity": equity.iloc[-1],
+    }
+    for key, value in totals.items():
+        amount = _to_float(metrics.get(key))
+        if (
+            amount is None
+            or not math.isfinite(amount)
+            or not math.isclose(value, amount, abs_tol=1e-7, rel_tol=1e-12)
+        ):
+            raise ValueError(f"Account ledger disagrees with {key}.")
+    lines = []
+    if config.get("input_kind") == "synthetic":
+        lines.extend(
+            [
+                "> **Synthetic example.** The prices and trading sessions are invented.",
+                "",
+            ]
+        )
+    if timestamps:
+        last = pd.Timestamp(timestamps[-1], unit="ns")
+        tail = int((stamps > timestamps[-1]).sum())
+        lines.append(
+            f"Across {len(stamps):,} observations there were {len(fills):,} fills on {len(set(timestamps)):,} dates. The last fill was on {last:%d %B %Y}."
+        )
+        if tail:
+            lines[
+                -1
+            ] += f" The account kept marking its holdings for another {tail:,} observations."
+    else:
+        lines.append(f"No trades filled in {len(stamps):,} observations.")
+    cap = config.get("turnover_caps", {}).get("turnover_cap")
+    if cap is not None:
+        lines.extend(
+            [
+                "",
+                f"The limit of ${cap:,.2f} applies to the whole run. Buys and sells both use it. Fills used ${turnover:,.2f} at execution prices. "
+                "A planned exit uses capacity too. Changing prices can move the final total beyond the estimate at order entry.",
+            ]
+        )
+    final = equity.iloc[-1]
+    lines.extend(
+        [
+            "",
+            f"From {begin:%d %b %Y} to {end:%d %b %Y}, the account went from ${opening:,.2f} to ${final:,.2f} ({final/opening-1:+.2%}). "
+            f"Leaving cash idle at zero interest would have kept ${opening:,.2f}. Both figures use the last mark, with no forced sale.",
+            "",
+        ]
+    )
+    if tail:
+        last_balance = float(equity.loc[stamps == timestamps[-1]].iloc[0])
+        lines.extend(
+            [
+                f"On the last day with a fill, the account closed at ${last_balance:,.2f}. The change from that close to the final mark was {_cash(final-last_balance,show_gain=True)}.",
+                "",
+            ]
+        )
+    borrow = _to_float(metrics.get("borrow_cost_total"))
+    if borrow is not None and borrow > 0:
+        paid = totals["commission_total"] + totals["slippage_total"] + borrow
+        lines.extend(
+            [
+                "## What did it cost to hold the shorts?",
+                "",
+                (
+                    f"Borrowing cost ${borrow:,.2f}, or {borrow/paid:.2%} of recorded costs."
+                    if paid > 0
+                    else f"Borrowing cost ${borrow:,.2f}."
+                ),
+                "",
+                "| Borrow charge | Closing balance | Gain or loss |",
+                "| --- | ---: | ---: |",
+            ]
+        )
+        for rate, label in [(0, "None"), (0.5, "Half"), (1, "Recorded"), (2, "Double")]:
+            balance = final + (1 - rate) * borrow
+            lines.append(
+                f"| {label} | ${balance:,.2f} | {_cash(balance-opening,show_gain=True)} |"
+            )
+        lines.extend(
+            [
+                "",
+                "This changes only the dollars spent on borrowing. Every fill stays fixed and cash earns no interest. With different costs, a fresh run could choose different position sizes.",
+                "",
+            ]
+        )
+    if config.get("execution_mode") == "ioc" and not totals["slippage_total"] and fills:
+        lines.extend(
+            [
+                "The simulated order price caps left no recorded slippage. A real market may fill less quantity or require a different price.",
+                "",
+            ]
+        )
+    return lines
+
+
 def generate_summary(
     artifact_dir: str | Path,
-    output_path: str | Path = DEFAULT_OUTPUT,
+    output_path: str | Path | None = None,
     *,
     title: str | None = None,
     top_exposures: int = 8,
@@ -195,6 +326,12 @@ def generate_summary(
     if not artifact_dir.exists():
         raise FileNotFoundError(f"Artifact directory not found: {artifact_dir}")
 
+    from .linked import linked_manifest
+
+    if (artifact_dir / "equity_curve.csv").exists() and linked_manifest(
+        artifact_dir
+    ) is not None:
+        raise ValueError("Use microalpha report for separately funded accounts.")
     metrics_path = artifact_dir / "metrics.json"
     bootstrap_path = artifact_dir / "bootstrap.json"
     exposures_path = artifact_dir / "exposures.csv"
@@ -205,20 +342,21 @@ def generate_summary(
         raise FileNotFoundError(f"metrics.json not found under {artifact_dir}")
 
     metrics = _load_json(metrics_path)
-    bootstrap_samples: list[float] = []
-    bootstrap_pvalue: float | None = None
-    if bootstrap_path.exists():
-        bootstrap_samples, bootstrap_pvalue = _flatten_bootstrap(bootstrap_path)
-    if bootstrap_pvalue is None:
-        candidate = metrics.get("reality_check_p_value") or metrics.get(
-            "bootstrap_p_value"
-        )
-        if candidate is not None:
-            bootstrap_pvalue = float(candidate)
+    bootstrap_samples = _draws(bootstrap_path) if bootstrap_path.exists() else []
+    if "bootstrap_nonpositive_share" in metrics:
+        if not bootstrap_samples or _to_int(metrics.get("bootstrap_samples")) != len(
+            bootstrap_samples
+        ):
+            raise ValueError("Wrong number of bootstrap draws.")
+        share = sum(x <= 0 for x in bootstrap_samples) / len(bootstrap_samples)
+        if _to_float(metrics["bootstrap_nonpositive_share"]) != share:
+            raise ValueError("Recorded bootstrap share differs from the draws.")
 
     degenerate_reasons = _detect_degenerate_reasons(metrics, artifact_dir)
 
-    output_path = Path(output_path)
+    output_path = (
+        Path(output_path) if output_path is not None else artifact_dir / "summary.md"
+    )
 
     lines: list[str] = []
     header = title or DEFAULT_TITLE
@@ -226,6 +364,12 @@ def generate_summary(
     lines.append("")
 
     manifest_payload = _load_manifest(artifact_dir)
+    settings = (manifest_payload or {}).get("config_summary")
+    single = isinstance(settings, Mapping) and settings.get("strict_daily") is True
+    if single and isinstance(settings, Mapping):
+        if title is None:
+            lines[0] = "# One account from first mark to last"
+        lines.extend(_daily_activity(artifact_dir, settings, metrics))
     lines.extend(_unsafe_banner(manifest_payload))
     lines.extend(_render_non_degenerate(manifest_payload))
 
@@ -241,11 +385,12 @@ def generate_summary(
             lines.append(f"- {reason}")
         lines.append("")
 
-    lines.append("## Performance Snapshot")
+    lines.append("## Account statistics")
     lines.append("")
     lines.extend(_render_metric_table(metrics))
     lines.append("")
-    lines.extend(_render_baselines_section(artifact_dir, output_path, metrics))
+    if not single:
+        lines.extend(_render_baselines_section(artifact_dir, output_path, metrics))
 
     if degenerate_reasons:
         lines.append("## Run is degenerate")
@@ -279,22 +424,19 @@ def generate_summary(
         lines.append("_No visuals available._")
         lines.append("")
 
-    lines.append("## Bootstrap Reality Check")
-    lines.append("")
+    lines.extend(["## Resampling one account", ""])
     if bootstrap_samples:
-        sample_series = pd.Series(bootstrap_samples)
-        mean = float(sample_series.mean())
-        std = float(sample_series.std(ddof=0))
-        ci = (
-            float(sample_series.quantile(0.025)),
-            float(sample_series.quantile(0.975)),
+        series = pd.Series(bootstrap_samples)
+        count = int((series <= 0).sum())
+        left, right = series.quantile([0.025, 0.975])
+        lines.extend(
+            [
+                f"Of {len(series):,} resampled return paths, {count:,} ({count/len(series):.1%}) had a Sharpe ratio at or below zero. "
+                f"The central 95% ranged from {left:.2f} to {right:.2f}.",
+                "",
+                "The resampling keeps the observed mean in the data. This fraction does not adjust for model selection.",
+            ]
         )
-        lines.append(f"- Samples: {len(bootstrap_samples)}")
-        lines.append(f"- Mean Sharpe: {mean:.2f}")
-        lines.append(f"- Std: {std:.2f}")
-        lines.append(f"- 95% CI: [{ci[0]:.2f}, {ci[1]:.2f}]")
-        if bootstrap_pvalue is not None:
-            lines.append(f"- p-value: {bootstrap_pvalue:.3f}")
     else:
         lines.append("_Bootstrap distribution unavailable._")
     lines.append("")
@@ -310,7 +452,7 @@ def generate_summary(
 
     factor_section = _render_factor_section(
         artifact_dir=artifact_dir,
-        factor_csv=Path(factor_csv) if factor_csv else None,
+        factor_csv=Path(factor_csv) if factor_csv and not single else None,
     )
     if factor_section:
         lines.append(factor_section)
@@ -345,8 +487,8 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("artifact_dir", help="Path to an artifacts directory")
     parser.add_argument(
         "--output",
-        default=str(DEFAULT_OUTPUT),
-        help="Summary output path (default: reports/summaries/flagship_mom.md)",
+        default=None,
+        help="Summary output path (default: summary.md inside the run)",
     )
     parser.add_argument("--title", default=None, help="Optional title override")
     parser.add_argument(
@@ -375,12 +517,10 @@ __all__ = ["generate_summary", "main"]
 
 def _render_metric_table(metrics: Mapping[str, object]) -> list[str]:
     entries = {
-        "Sharpe_HAC": metrics.get("sharpe_ratio"),
+        "Annualized Sharpe": metrics.get("sharpe_ratio"),
         "MAR": metrics.get("calmar_ratio"),
         "MaxDD": metrics.get("max_drawdown"),
         "Turnover": metrics.get("total_turnover"),
-        "RealityCheck_p_value": metrics.get("reality_check_p_value")
-        or metrics.get("bootstrap_p_value"),
     }
     lines = ["| Metric | Value |", "| --- | ---:|"]
     for label, value in entries.items():
@@ -392,16 +532,16 @@ def _format_metric(label: str, value: object) -> str:
     if value is None:
         return "n/a"
     try:
+        if not isinstance(value, (float, int, str)):
+            return str(value)
         numeric = float(value)
     except (TypeError, ValueError):
         return str(value)
     if label == "MaxDD":
         return f"{numeric * 100:.2f}%"
     if label == "Turnover":
-        return f"${numeric:,.0f}"
-    if label == "RealityCheck_p_value":
-        return f"{numeric:.3f}"
-    return f"{numeric:.2f}"
+        return f"${numeric:,.2f}"
+    return f"{numeric:.4f}"
 
 
 def _render_exposure_summary(metrics: Mapping[str, object]) -> str | None:
@@ -485,7 +625,7 @@ def _render_cost_breakdown(cost_path: Path) -> str | None:
         return None
     payload = _load_json(cost_path)
     cost_basis = payload.get("cost_basis") if isinstance(payload, Mapping) else None
-    if not cost_basis:
+    if not isinstance(cost_basis, Mapping) or not cost_basis:
         return None
     commission = _to_float(cost_basis.get("commission_total"))
     slippage = _to_float(cost_basis.get("slippage_total"))
@@ -502,7 +642,7 @@ def _render_cost_breakdown(cost_path: Path) -> str | None:
 
 
 def _to_float(value: object) -> float | None:
-    if value is None:
+    if not isinstance(value, (int, float, str)):
         return None
     try:
         return float(value)
@@ -511,7 +651,7 @@ def _to_float(value: object) -> float | None:
 
 
 def _to_int(value: object) -> int | None:
-    if value is None:
+    if not isinstance(value, (int, float, str)):
         return None
     try:
         return int(value)
@@ -658,26 +798,27 @@ def _render_cost_section(cost_path: Path) -> str | None:
         return None
     payload = _load_json(cost_path)
     grid = payload.get("grid") if isinstance(payload, Mapping) else None
-    if not grid:
+    if not isinstance(grid, list) or not grid:
         return "_Cost sensitivity unavailable._"
 
-    lines = ["**Cost sensitivity (ex-post scaling of recorded costs)**", ""]
+    lines = [
+        "**Cost sensitivity at fixed quantities**",
+        "",
+        "Each row scales the recorded commissions and slippage. The fills and borrowing charges stay fixed. The last column compares the annualized return with the original run.",
+        "",
+    ]
     lines.append("| Multiplier | Sharpe | MaxDD | CAGR | MAR | Cost drag (bps/yr) |")
     lines.append("| --- | ---:| ---:| ---:| ---:| ---:|")
     for row in grid:
         lines.append(
             "| "
             f"{float(row.get('multiplier', 0.0)):.2f} | "
-            f"{float(row.get('sharpe_ratio', 0.0)):.2f} | "
+            f"{float(row.get('sharpe_ratio', 0.0)):.5f} | "
             f"{_format_pct(row.get('max_drawdown'))} | "
             f"{_format_pct(row.get('cagr'))} | "
             f"{float(row.get('mar', 0.0)):.2f} | "
-            f"{float(row.get('cost_drag_bps_per_year', 0.0)):.1f} |"
+            f"{float(row.get('cost_drag_bps_per_year', 0.0)):.4f} |"
         )
-    note = payload.get("description")
-    if note:
-        lines.append("")
-        lines.append(f"_{note}_")
     return "\n".join(lines)
 
 
@@ -688,7 +829,7 @@ def _render_coverage_section(coverage_path: Path) -> str | None:
     coverage = payload.get("coverage") if isinstance(payload, Mapping) else None
 
     lines = ["**Metadata coverage (liquidity/borrow inputs)**", ""]
-    if not coverage:
+    if not isinstance(coverage, Mapping) or not coverage:
         lines.append("_Coverage unavailable._")
         note = payload.get("note")
         if note:
@@ -700,7 +841,7 @@ def _render_coverage_section(coverage_path: Path) -> str | None:
         ("Notional with ADV", coverage.get("pct_notional_with_adv")),
         ("Notional with spread_bps", coverage.get("pct_notional_with_spread")),
         (
-            "Short notional with borrow fee",
+            "New short notional with a borrow rate",
             coverage.get("pct_short_notional_with_borrow_fee"),
         ),
     ]
@@ -710,9 +851,23 @@ def _render_coverage_section(coverage_path: Path) -> str | None:
         lines.append(f"| {label} | {_format_pct(value)} |")
 
     top = payload.get("fallback_top") or []
-    if top:
+    if isinstance(top, list):
+        top = [
+            row
+            for row in top
+            if isinstance(row, Mapping)
+            and any(
+                row.get(k)
+                for k in (
+                    "missing_adv_trades",
+                    "missing_spread_trades",
+                    "missing_borrow_trades",
+                )
+            )
+        ]
+    if isinstance(top, list) and top:
         lines.append("")
-        lines.append("Top fallback symbols (trade counts):")
+        lines.append("Missing fields by symbol")
         for entry in top:
             lines.append(
                 f"- {entry.get('symbol')}: "

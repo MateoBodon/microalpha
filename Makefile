@@ -1,7 +1,7 @@
 SAMPLE_CONFIG ?= configs/flagship_sample.yaml
 SAMPLE_WFV_CONFIG ?= configs/wfv_flagship_sample.yaml
-ARTIFACT_DIR ?= artifacts/sample_flagship
-WFV_ARTIFACT_DIR ?= artifacts/sample_wfv
+ARTIFACT_DIR ?= artifacts/_local/single
+WFV_ARTIFACT_DIR ?= artifacts/_local/folds
 WRDS_CONFIG ?= configs/wfv_flagship_wrds.yaml
 WRDS_ARTIFACT_DIR ?= artifacts/wrds_flagship
 WRDS_SMOKE_CONFIG ?= configs/wfv_flagship_wrds_smoke.yaml
@@ -23,7 +23,7 @@ test-wrds:
 	pytest -m wrds -vv --maxfail=1 --durations=25
 
 sample:
-	microalpha run --config $(SAMPLE_CONFIG) --out $(ARTIFACT_DIR)
+	microalpha run --config "$(SAMPLE_CONFIG)" --out "$(ARTIFACT_DIR)"
 
 audit-demo:
 	microalpha audit-demo --out docs/assets/audit_lab
@@ -36,7 +36,7 @@ verify-showcase:
 	microalpha verify docs/assets/market_case
 
 wfv:
-	microalpha wfv --config $(SAMPLE_WFV_CONFIG) --out $(WFV_ARTIFACT_DIR)
+	microalpha wfv --config "$(SAMPLE_WFV_CONFIG)" --out "$(WFV_ARTIFACT_DIR)"
 
 wfv-wrds:
 	@if [ -z "$$WRDS_DATA_ROOT" ]; then echo "Set WRDS_DATA_ROOT before running wfv-wrds."; exit 1; fi
@@ -61,17 +61,17 @@ export-wrds:
 	@python -c 'from pathlib import Path; import sys; path = Path.home() / ".pgpass"; mode = path.stat().st_mode & 0o777; (mode == 0o600) or (print(f"{path} must have 600 permissions (found {oct(mode)})"), sys.exit(1))'
 	PYTHONPATH=src:$$PYTHONPATH python scripts/export_wrds_flagship.py
 
+# UTC run names keep a newly re-rendered older report from taking precedence.
+# Each summary stays with the account it describes.
 report:
-	@if [ ! -d "$(ARTIFACT_DIR)" ]; then echo "No artifacts at $(ARTIFACT_DIR)"; exit 1; fi
-	@latest=$$(ls -td $(ARTIFACT_DIR)/* 2>/dev/null | head -1); \
-	if [ -z "$$latest" ]; then echo "No run directories under $(ARTIFACT_DIR)"; exit 1; fi; \
-	microalpha report --artifact-dir $$latest
+	@latest=$$(ls -1d "$(ARTIFACT_DIR)"/????-??-??T??-??-??Z-*/ 2>/dev/null | LC_ALL=C sort | tail -1); \
+	if [ -z "$$latest" ]; then echo "Run make sample first."; exit 1; fi; \
+	microalpha report --artifact-dir "$$latest"
 
 report-wfv:
-	@if [ ! -d "$(WFV_ARTIFACT_DIR)" ]; then echo "No artifacts at $(WFV_ARTIFACT_DIR)"; exit 1; fi
-	@latest=$$(ls -td $(WFV_ARTIFACT_DIR)/* 2>/dev/null | head -1); \
-	if [ -z "$$latest" ]; then echo "No run directories under $(WFV_ARTIFACT_DIR)"; exit 1; fi; \
-	microalpha report --artifact-dir $$latest --summary-out reports/summaries/flagship_mom_wfv.md --title "Flagship Walk-Forward"
+	@latest=$$(ls -1d "$(WFV_ARTIFACT_DIR)"/????-??-??T??-??-??Z-*/ 2>/dev/null | LC_ALL=C sort | tail -1); \
+	if [ -z "$$latest" ]; then echo "Run make wfv first."; exit 1; fi; \
+	microalpha report --artifact-dir "$$latest" --title "Flagship Walk-Forward"
 
 runs-index:
 	python3 scripts/build_runs_index.py

@@ -1,5 +1,6 @@
 # Reproducible flagship momentum case study using bundled sample data
 
+input_kind: synthetic
 data_path: "data/sample/prices"
 meta_path: "data/sample/meta_sample.csv"
 symbol: "ALFA"
@@ -12,7 +13,7 @@ max_portfolio_heat: 2.5
 max_positions_per_sector: 3
 metrics_hac_lags: 5
 start_date: "2020-01-02"
-end_date: "2021-12-31"
+end_date: "2021-11-24"
 
 exec:
   type: "twap"
@@ -39,6 +40,8 @@ strategy:
     risk_model: "lw_min_var"
     ridge: 1e-6
   params:
+    strict_daily: true
+    symbols: [ALFA, BETA, DELT, EPSI, GAMM, ZETA]
     universe_path: "data/sample/universe_sample.csv"
     lookback_months: 6
     skip_months: 1

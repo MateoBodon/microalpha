@@ -17,7 +17,12 @@ import yaml
 from .broker import SimulatedBroker
 from .capital import VolatilityScaledPolicy
 from .config import CapitalPolicyCfg, SlippageCfg, parse_config
-from .data import CsvDataHandler, MultiCsvDataHandler
+from .data import (
+    CsvDataHandler,
+    MultiCsvDataHandler,
+    StrictDailyPanel,
+    daily_panel_symbols,
+)
 from .engine import Engine
 from .execution import (
     TWAP,
@@ -29,12 +34,14 @@ from .execution import (
     SquareRootImpact as SquareRootImpactExecutor,
 )
 from .execution_safety import evaluate_execution_safety
+from .fold_index import day
 from .integrity import evaluate_portfolio_integrity
 from .logging import JsonlWriter
 from .manifest import (
     build as build_manifest,
     extract_config_summary,
     generate_run_id,
+    panel_fingerprint,
     resolve_git_sha,
     write as write_manifest,
 )
@@ -77,6 +84,24 @@ EXECUTION_MAPPING = {
 }
 
 
+def flagship_symbols(params: Mapping[str, Any], universe_path: Path) -> list[str]:
+    """Strict panels are declared before any universe snapshot is consulted."""
+    strict = params.get("strict_daily", False)
+    if not isinstance(strict, bool):
+        raise ValueError("strict_daily must be a boolean.")
+    if strict:
+        if "warmup_through" in params or "warmup_history" in params:
+            raise ValueError("Strict history must come from the declared daily panel.")
+        names = params.get("symbols")
+        if not isinstance(names, (list, tuple)):
+            raise ValueError("Declare the daily panel in strategy.params.symbols.")
+        return daily_panel_symbols(names)
+    universe_df = pd.read_csv(universe_path)
+    if "symbol" not in universe_df.columns:
+        raise ValueError("Universe file must contain 'symbol' column")
+    return sorted(universe_df["symbol"].astype(str).str.upper().unique())
+
+
 def run_from_config(
     config_path: str, override_artifacts_dir: str | None = None
 ) -> Dict[str, Any]:
@@ -106,30 +131,42 @@ def run_from_config(
         config["artifacts_dir"] = override_artifacts_dir
 
     run_id, artifacts_dir = prepare_artifacts_dir(cfg_path, config, base_run_id)
+    summary = extract_config_summary(config)
+    if (
+        cfg.strategy.name == "FlagshipMomentumStrategy"
+        and cfg.strategy.params.get("strict_daily") is True
+    ):
+        summary.update(
+            {
+                "input_kind": (
+                    "synthetic"
+                    if config.get("input_kind") == "synthetic"
+                    else "unspecified"
+                ),
+                "strict_daily": True,
+                "opening_cash": float(cfg.cash),
+                "execution_mode": cfg.exec.limit_mode,
+            }
+        )
     manifest = build_manifest(
         cfg.seed,
         str(cfg_path),
         run_id,
         config_hash,
-        config_summary=extract_config_summary(config),
+        config_summary=summary,
         git_sha=full_sha,
         unsafe_execution=unsafe_execution,
         unsafe_reasons=unsafe_reasons,
         execution_alignment=exec_alignment,
     )
     root_rng = np.random.default_rng(manifest.seed)
-    write_manifest(manifest, str(artifacts_dir))
+    write_manifest(manifest, str(artifacts_dir), pending=True)
     persist_config(cfg_path, artifacts_dir)
 
     data_dir = resolve_path(cfg.data_path, cfg_path)
 
     symbol = cfg.symbol
     initial_cash = cfg.cash
-
-    symbol_meta: Dict[str, Any] = {}
-    if getattr(cfg, "meta_path", None):
-        meta_resolved = resolve_path(cfg.meta_path, cfg_path)
-        symbol_meta = load_symbol_meta(meta_resolved)
 
     strategy_name = cfg.strategy.name
     strategy_class = STRATEGY_MAPPING.get(strategy_name)
@@ -148,6 +185,7 @@ def run_from_config(
             "allocator_kwargs", dict(cfg.strategy.allocator_params)
         )
 
+    files: dict[str, Path] = {}
     # Multi-asset support (if config strategy expects symbols list)
     data_handler: CsvDataHandler | MultiCsvDataHandler
     if strategy_name in {"CrossSectionalMomentum", "FlagshipMomentumStrategy"}:
@@ -161,14 +199,7 @@ def run_from_config(
             if not u_path.exists():
                 raise FileNotFoundError(f"Flagship universe file not found: {u_path}")
             strategy_params["universe_path"] = str(u_path)
-            universe_df = pd.read_csv(u_path)
-            if "symbol" not in universe_df.columns:
-                raise ValueError("Universe file must contain 'symbol' column")
-            universe_symbols = sorted(
-                universe_df["symbol"].astype(str).str.upper().unique()
-            )
-            strategy_params["symbols"] = universe_symbols
-            strategy_params.setdefault("warmup_history", None)
+            strategy_params["symbols"] = flagship_symbols(strategy_params, u_path)
         if (
             strategy_name == "CrossSectionalMomentum"
             and "symbols" not in strategy_params
@@ -178,7 +209,29 @@ def run_from_config(
         symbols = strategy_params.get("symbols") or config.get("symbols") or [symbol]
         symbols = [str(sym).upper() for sym in symbols]
         strategy_params["symbols"] = symbols
-        data_handler = MultiCsvDataHandler(csv_dir=data_dir, symbols=symbols)
+        if strategy_name == "FlagshipMomentumStrategy" and strategy_params.get(
+            "strict_daily"
+        ):
+            files = {f"close/{s}": data_dir / f"{s}.csv" for s in symbols}
+            files["universe"] = Path(strategy_params["universe_path"])
+            if cfg.meta_path:
+                files["costs"] = resolve_path(cfg.meta_path, cfg_path)
+            manifest.config_summary.update(
+                {
+                    "panel_sha256": panel_fingerprint(files),
+                    "fixed_costs": "costs" in files,
+                }
+            )
+            write_manifest(manifest, str(artifacts_dir), pending=True)
+            data_handler = StrictDailyPanel(data_dir, symbols)
+            frame = data_handler.full_frames[symbols[0]]
+            assert frame is not None
+            start = day(cfg.start_date) if cfg.start_date else frame.index[0]
+            end = day(cfg.end_date) if cfg.end_date else frame.index[-1]
+            data_handler.require_coverage(start, end)
+            strategy_params.update(data_handler.history_before(start))
+        else:
+            data_handler = MultiCsvDataHandler(csv_dir=data_dir, symbols=symbols)
     else:
         data_handler = CsvDataHandler(csv_dir=data_dir, symbol=symbol)
     if cfg.start_date or cfg.end_date:
@@ -186,6 +239,18 @@ def run_from_config(
     if data_handler.data is None:
         raise FileNotFoundError(
             f"Unable to load data for symbol '{symbol}' from {data_dir}"
+        )
+
+    symbol_meta: Dict[str, Any] = {}
+    if getattr(cfg, "meta_path", None):
+        meta_resolved = resolve_path(cfg.meta_path, cfg_path)
+        symbol_meta = load_symbol_meta(
+            meta_resolved,
+            required_symbols=(
+                data_handler.symbols
+                if isinstance(data_handler, StrictDailyPanel)
+                else None
+            ),
         )
 
     trade_logger = JsonlWriter(str(artifacts_dir / "trades.jsonl"))
@@ -291,9 +356,10 @@ def run_from_config(
     _os.environ["MICROALPHA_ARTIFACTS_DIR"] = str(artifacts_dir)
 
     engine = Engine(data_handler, strategy, portfolio, broker, rng=engine_rng)
-    engine.run()
-
-    trade_logger.close()
+    try:
+        engine.run()
+    finally:
+        trade_logger.close()
 
     filter_diagnostics: Dict[str, Any] | None = None
     if hasattr(strategy, "get_filter_diagnostics"):
@@ -333,7 +399,7 @@ def run_from_config(
     _update_manifest_integrity(
         artifacts_dir,
         integrity_path,
-        run_invalid=not integrity.ok,
+        run_invalid=True,
     )
 
     run_mode = getattr(cfg, "run_mode", "headline")
@@ -345,6 +411,7 @@ def run_from_config(
         portfolio.equity_curve,
         portfolio.total_turnover,
         trades=getattr(portfolio, "trades", None),
+        initial_equity=initial_cash,
         hac_lags=cfg.metrics_hac_lags,
     )
     bootstrap_path, bootstrap_meta = _persist_bootstrap(metrics, artifacts_dir)
@@ -364,8 +431,14 @@ def run_from_config(
     )
     exposures_path, factor_path = persist_exposures(portfolio, artifacts_dir)
     trades_path = _persist_trades(portfolio, artifacts_dir)
+    if files and panel_fingerprint(files) != manifest.config_summary["panel_sha256"]:
+        raise ValueError("Daily panel changed during the run.")
 
+    _update_manifest_integrity(
+        artifacts_dir, integrity_path, run_invalid=not integrity.ok
+    )
     result: Dict[str, Any] = asdict(manifest)
+    result["run_invalid"] = not integrity.ok
     result.update(
         {
             "artifacts_dir": str(artifacts_dir),
@@ -586,7 +659,9 @@ def _persist_bootstrap(
         )
         samples = [float(x) for x in bootstrap["sharpe_dist"]]
         stats["bootstrap_samples"] = len(samples)
+        # Earlier releases used a p-value label for this descriptive fraction.
         stats["bootstrap_p_value"] = float(bootstrap["p_value"])
+        stats["bootstrap_nonpositive_share"] = float(bootstrap["p_value"])
         ci = bootstrap.get("confidence_interval")
         if ci is not None:
             stats["bootstrap_ci_low"] = float(ci[0])

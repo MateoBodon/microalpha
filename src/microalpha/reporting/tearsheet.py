@@ -7,9 +7,13 @@ import json
 from pathlib import Path
 from typing import Mapping, Sequence
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator, PercentFormatter, StrMethodFormatter
+
+from ..manifest import load_manifest
 
 DEFAULT_TITLE = "Microalpha Flagship Performance"
 DEFAULT_EQUITY_NAME = "equity_curve.png"
@@ -23,15 +27,6 @@ def _ensure_path(path: str | Path | None) -> Path | None:
     return candidate if candidate.exists() else None
 
 
-def _load_metrics(path: Path | None) -> dict[str, float]:
-    if path is None:
-        return {}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-
-
 def _load_bootstrap(path: Path | None) -> list[float]:
     if path is None:
         return []
@@ -39,25 +34,11 @@ def _load_bootstrap(path: Path | None) -> list[float]:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    if isinstance(payload, dict):
-        dist = payload.get("distribution") or []
-        return [float(x) for x in dist]
-    if isinstance(payload, list):
-        if payload and isinstance(payload[0], (int, float)):
-            return [float(x) for x in payload]
-        samples: list[float] = []
-        for entry in payload:
-            dist = entry.get("distribution") if isinstance(entry, dict) else None
-            if dist:
-                samples.extend(float(x) for x in dist)
-        return samples
-    return []
-
-
-def _compute_drawdown(equity: pd.Series) -> pd.Series:
-    running_max = equity.cummax()
-    dd = equity / running_max - 1.0
-    return dd.fillna(0.0)
+    if not isinstance(payload, list) or any(
+        type(x) not in (int, float) for x in payload
+    ):
+        raise ValueError("Expected numeric draws for one account.")
+    return [float(x) for x in payload]
 
 
 def render_tearsheet(
@@ -76,7 +57,7 @@ def render_tearsheet(
     equity_csv
         Equity curve CSV containing "timestamp" and "equity" columns.
     bootstrap_json
-        JSON file containing bootstrap samples (list of floats or legacy payload).
+        JSON array of resampled Sharpe ratios from one account.
     output_path
         Either the target path for the equity plot or a directory in which the
         default filenames will be written.
@@ -84,11 +65,13 @@ def render_tearsheet(
         Optional explicit path for the bootstrap histogram PNG. Defaults to
         ``<artifacts_dir>/bootstrap_hist.png``.
     metrics_path
-        Optional metrics.json providing additional annotations.
+        Optional metrics.json used to cross-check the final mark.
     title
         Optional title for the plots.
     """
     equity_df = pd.read_csv(equity_csv)
+    if {"local_equity", "fold_id", "opening_cash"}.intersection(equity_df.columns):
+        raise ValueError("Use microalpha report for separately funded accounts.")
     if "equity" not in equity_df.columns:
         raise ValueError("equity_curve.csv must include an 'equity' column.")
 
@@ -98,9 +81,6 @@ def render_tearsheet(
         else pd.RangeIndex(len(equity_df))
     )
     equity = pd.Series(equity_df["equity"].to_numpy(dtype=float), index=ts)
-    drawdown = _compute_drawdown(equity)
-
-    metrics = _load_metrics(_ensure_path(metrics_path))
     bootstrap_samples = _load_bootstrap(_ensure_path(bootstrap_json))
 
     base_path = Path(output_path)
@@ -121,107 +101,141 @@ def render_tearsheet(
     equity_path.parent.mkdir(parents=True, exist_ok=True)
     bootstrap_path.parent.mkdir(parents=True, exist_ok=True)
 
-    title = title or DEFAULT_TITLE
+    folder = Path(equity_csv).resolve().parent
+    meta = load_manifest(folder, required=False) or {}
+    info = meta.get("config_summary", {})
+    if meta.get("run_invalid", False) is not False or isinstance(
+        meta.get("walkforward"), dict
+    ):
+        raise ValueError("Expected a complete single account.")
+    synthetic = info.get("input_kind") == "synthetic"
+    strict = info.get("strict_daily") is True
+    series_label = "Synthetic account" if synthetic else "Single account"
+    heading = title or series_label
+    if title and synthetic:
+        heading = f"{title}  ·  Synthetic account"
+    if equity.empty or not bool(np.isfinite(equity).all()):
+        raise ValueError("Need finite closing marks.")
+    if metrics_path is not None:
+        metrics = json.loads(Path(metrics_path).read_text(encoding="utf-8"))
+        if "final_equity" in metrics and not np.isclose(
+            metrics["final_equity"], equity.iloc[-1], atol=1e-7, rtol=1e-12
+        ):
+            raise ValueError("Final equity does not match the ledger.")
+    opening = float(info.get("opening_cash", equity.iloc[0]))
+    high = equity.cummax().clip(lower=opening)
+    drawdown = equity / high - 1
+    paper = "#fbfaf6"
+    ink = "#102d40"
+    teal = "#006c67"
+    red = "#ab452e"
+    muted = "#415e68"
+    hair = "#d4deda"
 
-    fig_equity, axes = plt.subplots(
-        2,
-        1,
-        figsize=(10, 6),
-        sharex=True,
-        gridspec_kw={"height_ratios": [1.2, 0.8], "hspace": 0.15},
+    def style(axis):
+        axis.set_facecolor(paper)
+        axis.set_axisbelow(True)
+        axis.grid(visible=True, axis="y", color=hair, linewidth=0.65)
+        axis.tick_params(colors=muted, labelsize=9.5, pad=7, length=0)
+        for side in axis.spines.values():
+            side.set_visible(False)
+
+    last = None
+    if strict:
+        events = (folder / "trades.jsonl").read_text(encoding="utf-8").splitlines()
+        if events:
+            last = pd.to_datetime(json.loads(events[-1])["timestamp"], unit="ns")
+            if last not in equity.index:
+                raise ValueError("Last fill outside the account calendar.")
+    fig_equity = Figure(figsize=(9.6, 6.55), facecolor=paper)
+    upper, lower = fig_equity.subplots(
+        2, 1, sharex=True, gridspec_kw={"height_ratios": [1.7, 1]}
     )
-    axes[0].plot(equity.index, equity.values, color="tab:blue", linewidth=1.5)
-    axes[0].set_title(title)
-    axes[0].set_ylabel("Equity")
-    axes[0].grid(True, alpha=0.2, linestyle=":")
-
-    sharpe = metrics.get("sharpe_ratio")
-    drawdown_pct = metrics.get("max_drawdown")
-    ann_vol = metrics.get("ann_vol")
-    hac_lags = metrics.get("sharpe_hac_lags")
-
-    lines: list[str] = []
-    if sharpe is not None:
-        lines.append(f"Sharpe: {sharpe:.2f}")
-    if drawdown_pct is not None:
-        lines.append(f"Max DD: {drawdown_pct * 100:.1f}%")
-    if ann_vol is not None:
-        lines.append(f"Ann. Vol: {ann_vol * 100:.1f}%")
-    if hac_lags and hac_lags > 0:
-        lines.append(f"HAC Lags: {int(hac_lags)}")
-    if lines:
-        axes[0].text(
-            0.02,
-            0.98,
-            "\n".join(lines),
-            transform=axes[0].transAxes,
-            va="top",
-            fontsize=10,
-            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
-        )
-
-    axes[1].fill_between(
-        drawdown.index,
-        drawdown.values,
-        0.0,
-        color="tab:red",
-        alpha=0.3,
+    fig_equity.subplots_adjust(
+        left=0.165, right=0.96, bottom=0.115, top=0.765, hspace=0.46
     )
-    axes[1].set_ylabel("Drawdown")
-    axes[1].set_xlabel("Date")
-    axes[1].grid(True, alpha=0.2, linestyle=":")
+    for ax in (upper, lower):
+        style(ax)
+        ax.margins(x=0)
+        if last is not None:
+            ax.axvline(last, linestyle=(0, (3, 3)), color=muted, linewidth=1.15)
+    fig_equity.text(0.046, 0.927, heading, fontsize=18, weight="bold", color=ink)
+    desc = f"{len(equity):,} observations"
+    if last is not None:
+        after = int((equity.index > last).sum())
+        desc += f"   /   The dashed line marks the last fill on {last:%d %B %Y}   /   {after:,} later marks"
+    fig_equity.text(0.046, 0.873, desc, fontsize=11, color=muted)
+    upper.set_title(
+        "Account balance", fontsize=11.5, color=ink, loc="left", weight="bold", pad=10
+    )
+    upper.set_title(
+        f"Last mark   ${equity.iloc[-1]:,.2f}",
+        fontsize=11,
+        color=teal,
+        loc="right",
+        pad=10,
+    )
+    upper.axhline(opening, color=muted, alpha=0.6, linewidth=1)
+    upper.plot(equity.index, equity.values, color=teal, lw=1.45)
+    upper.yaxis.set_major_locator(MaxNLocator(nbins=5, min_n_ticks=3))
+    upper.yaxis.set_major_formatter(
+        StrMethodFormatter("${x:,.2f}" if np.ptp(equity.values) < 10 else "${x:,.0f}")
+    )
+    lower.set_title(
+        "Decline from the previous high",
+        fontsize=11.5,
+        color=ink,
+        loc="left",
+        weight="bold",
+        pad=12,
+    )
+    lower.set_title(
+        f"Worst   {drawdown.min():.2%}", fontsize=11, color=red, loc="right", pad=12
+    )
+    lower.fill_between(equity.index, drawdown.to_numpy(), 0, color=red, alpha=0.17)
+    lower.plot(equity.index, drawdown.to_numpy(), color=red, lw=1.15)
+    lower.yaxis.set_major_locator(MaxNLocator(nbins=4))
+    lower.yaxis.set_major_formatter(
+        PercentFormatter(xmax=1, decimals=1 if drawdown.min() > -0.04 else 0)
+    )
+    if isinstance(equity.index, pd.DatetimeIndex):
+        locator = AutoDateLocator(minticks=3, maxticks=7)
+        lower.xaxis.set_major_locator(locator)
+        lower.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+    fig_equity.savefig(equity_path, dpi=160)
 
-    fig_equity.tight_layout()
-    fig_equity.savefig(equity_path, dpi=200)
-    plt.close(fig_equity)
-
-    fig_hist, ax_hist = plt.subplots(figsize=(10, 4))
+    fig_hist = Figure(figsize=(9.6, 4.8), facecolor=paper)
+    ax_hist = fig_hist.subplots()
+    fig_hist.subplots_adjust(left=0.1, right=0.94, bottom=0.17, top=0.714)
+    style(ax_hist)
+    fig_hist.text(
+        0.046,
+        0.892,
+        f"{series_label}   /   Resampled Sharpe ratios",
+        fontsize=17,
+        color=ink,
+        weight="bold",
+    )
     if bootstrap_samples:
-        ax_hist.hist(
-            bootstrap_samples,
-            bins=min(50, max(10, len(bootstrap_samples) // 20)),
-            color="tab:green",
-            alpha=0.8,
+        x: np.ndarray = np.asarray(bootstrap_samples, dtype=float)
+        if not np.isfinite(x).all():
+            raise ValueError("Expected finite Sharpe ratios.")
+        hits = int((x <= 0).sum())
+        caption = (
+            f"{hits:,} of {len(x):,} draws ({hits/len(x):.1%}) were at or below zero."
         )
-        ax_hist.set_xlabel("Bootstrapped Sharpe")
-        ax_hist.set_ylabel("Frequency")
-        p_value = metrics.get("reality_check_p_value") or metrics.get(
-            "bootstrap_p_value"
-        )
-        mean = float(np.mean(bootstrap_samples))
-        std = float(np.std(bootstrap_samples))
-        textbox = [
-            f"Samples: {len(bootstrap_samples)}",
-            f"Mean Sharpe: {mean:.2f}",
-            f"Std: {std:.2f}",
-        ]
-        if p_value is not None:
-            textbox.append(f"p-value: {float(p_value):.3f}")
-        ax_hist.text(
-            0.98,
-            0.95,
-            "\n".join(textbox),
-            transform=ax_hist.transAxes,
-            va="top",
-            ha="right",
-            fontsize=10,
-            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85),
-        )
+        fig_hist.text(0.046, 0.807, caption, fontsize=11.5, color=muted)
+        ax_hist.hist(x, bins=min(50, max(10, len(x) // 20)), color=teal, rwidth=0.86)
+        ax_hist.set_xlabel("Annualized Sharpe ratio", labelpad=7, color=muted)
+        ax_hist.set_ylabel("Number of draws", labelpad=10, color=muted)
+        ax_hist.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+        ax_hist.axvline(0, color=red, lw=1.6)
     else:
         ax_hist.set_axis_off()
         ax_hist.text(
-            0.5,
-            0.5,
-            "Bootstrap distribution unavailable.",
-            ha="center",
-            va="center",
-            fontsize=12,
+            0.5, 0.5, "No return paths were resampled.", ha="center", va="center"
         )
-
-    fig_hist.tight_layout()
-    fig_hist.savefig(bootstrap_path, dpi=200)
-    plt.close(fig_hist)
-
+    fig_hist.savefig(bootstrap_path, dpi=160)
     return {
         "equity_curve": equity_path.resolve(),
         "bootstrap_hist": bootstrap_path.resolve(),

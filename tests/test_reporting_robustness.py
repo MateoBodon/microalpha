@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 import yaml
 
 from microalpha.reporting.robustness import (
@@ -21,7 +22,7 @@ def _write_equity(tmp_path: Path) -> Path:
     )
     df = pd.DataFrame(
         {
-            "timestamp": dates.view("int64"),
+            "timestamp": [d.value for d in dates],
             "equity": equity,
             "exposure": 0.5,
             "returns": equity.pct_change().fillna(0.0),
@@ -37,7 +38,7 @@ def _write_flat_equity(tmp_path: Path) -> Path:
     equity = pd.Series([1_000_000] * len(dates), index=dates)
     df = pd.DataFrame(
         {
-            "timestamp": dates.view("int64"),
+            "timestamp": [d.value for d in dates],
             "equity": equity,
             "exposure": 0.0,
             "returns": equity.pct_change().fillna(0.0),
@@ -77,6 +78,8 @@ def test_cost_sensitivity_generates_grid(tmp_path: Path) -> None:
     result = compute_cost_sensitivity(artifact_dir, multipliers=(0.5, 1.0, 2.0))
     assert result["method"] == "ex_post_cost_scaling"
     grid = {row["multiplier"]: row for row in result["grid"]}
+    assert grid[2.0]["final_equity"] == 1025000 - (5 + 2 + 2.5 + 0.5)
+    assert grid[0.5]["final_equity"] == 1025000 + 5
     assert 1.0 in grid
     assert abs(grid[1.0]["cost_drag_bps_per_year"]) < 1e-6
     assert 2.0 in grid and grid[2.0]["sharpe_ratio"] <= grid[0.5]["sharpe_ratio"]
@@ -180,3 +183,59 @@ def test_summary_flags_degenerate_run(tmp_path: Path) -> None:
     assert "Run is degenerate" in text
     assert "num_trades == 0" in text
     assert "returns variance is zero" in text
+
+
+def test_borrow_coverage_counts_only_added_shorts(tmp_path):
+    pd.DataFrame(
+        {
+            "symbol": ["A"],
+            "adv": [10000],
+            "spread_bps": [2.0],
+            "borrow_fee_annual_bps": [200.0],
+        }
+    ).to_csv(tmp_path / "meta.csv", index=False)
+    (tmp_path / "config.yaml").write_text("meta_path: meta.csv\n")
+    fills = [
+        ("B", 8, 10),
+        ("B", -6, 10),
+        ("B", -4, 20),
+        ("B", 2, 20),
+        ("A", -6, 10),
+        ("A", 1, 12),
+    ]
+    path = tmp_path / "trades.jsonl"
+    rows = [
+        dict(timestamp=i, symbol=s, qty=q, price=p) for i, (s, q, p) in enumerate(fills)
+    ]
+    path.write_text("\n".join(json.dumps(row) for row in rows))
+    stats = compute_metadata_coverage(tmp_path)
+    assert stats["totals"]["short_notional"] == 2 * 20 + 6 * 10
+    assert stats["coverage"]["pct_short_notional_with_borrow_fee"] == 0.6
+    assert stats["fallback_top"][0]["symbol"] == "B"
+    assert stats["fallback_top"][0]["missing_borrow_trades"] == 1
+    rows[2]["inventory"] = 0
+    path.write_text("\n".join(json.dumps(row) for row in rows))
+    with pytest.raises(ValueError, match="Inventory"):
+        compute_metadata_coverage(tmp_path)
+
+
+def test_a_cost_is_applied_once_at_its_exact_mark(tmp_path):
+    # All three marks are on one day. The first return includes an opening loss.
+    path = tmp_path / "equity_curve.csv"
+    path.write_text("timestamp,equity,returns\n10,90,-0.1\n20,90,0\n30,180,1\n")
+    trades = tmp_path / "trades.jsonl"
+    fill = dict(timestamp=20, symbol="X", qty=-3, price=5, commission=1, slippage=-1)
+    trades.write_text(json.dumps(fill))
+    a = compute_cost_sensitivity(tmp_path, multipliers=(1.0, 2.0), periods_per_year=3)
+    assert a["baseline"]["max_drawdown"] == pytest.approx(0.1)
+    assert a["grid"][1]["final_equity"] == 176
+    assert a["grid"][1]["max_drawdown"] == pytest.approx(0.14)
+    assert a["grid"][1]["cagr"] == pytest.approx(0.76)
+    with pytest.raises(ValueError, match="exhausts"):
+        compute_cost_sensitivity(tmp_path, multipliers=(25.0,))
+    trades.write_text(json.dumps({**fill, "timestamp": 21}))
+    with pytest.raises(ValueError, match="corresponding"):
+        compute_cost_sensitivity(tmp_path)
+    trades.write_text("not a fill\n")
+    with pytest.raises(ValueError):
+        compute_cost_sensitivity(tmp_path)

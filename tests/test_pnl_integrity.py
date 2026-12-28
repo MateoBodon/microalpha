@@ -56,3 +56,21 @@ def test_integrity_flags_constant_equity_with_trades():
     )
     assert not integrity.ok
     assert any("equity curve is constant" in reason for reason in integrity.reasons)
+
+
+@pytest.mark.parametrize("bad", [0.0, -10.0, float("nan"), float("inf")])
+def test_recovery_cannot_hide_an_invalid_intermediate_mark(bad):
+    account = Portfolio(data_handler=_DummyDataHandler(), initial_cash=1000.0)
+    curve = [{"timestamp": i, "equity": v} for i, v in enumerate([1000, bad, 1000])]
+    receipt = evaluate_portfolio_integrity(account, equity_records=curve)
+    assert not receipt.ok
+    assert any("finite and positive" in why for why in receipt.reasons)
+
+
+def test_last_mark_must_match_the_actual_account():
+    account = Portfolio(data_handler=_DummyDataHandler(), initial_cash=1000.0)
+    receipt = evaluate_portfolio_integrity(
+        account, equity_records=[{"timestamp": 1, "equity": 1001}]
+    )
+    assert not receipt.ok
+    assert any("last mark" in why for why in receipt.reasons)
