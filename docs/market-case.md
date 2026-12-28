@@ -113,7 +113,9 @@ The UTF-8 input must include `date`, `Mkt_RF` and `RF`. Use decimal daily
 returns and `YYYY-MM-DD` or `YYYY/MM/DD` dates. With just `--input` the
 verifier checks the digest and schema, recalibrates the static weight
 from pre-2017 data, reconstructs the initial position and checks the
-observed scores for all four lookbacks. Look for `source_replayed`.
+observed scores for all four lookbacks. It also checks which column won
+before rounding and verifies the sign of a score near zero. Even a
+negative zero supplied in both files can be wrong. Look for `source_replayed`.
 
 Adding `--resample-seed` checks the maxima in order, the count before
 rounding and the four endpoints of the original confidence intervals.

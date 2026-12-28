@@ -39,3 +39,13 @@ or runs a test against a visitor's portfolio.
 OpenAI Codex implemented, challenged and documented the additional checks.
 Separate Codex reviews reproduced the numerical and accounting issues.
 No human approval of these new results is asserted.
+
+## Follow-up on the review of pull request 26
+
+Four more synthetic negative controls passed incorrectly at first. Three
+changed a score near zero in both records. One changed the winner of an
+apparent tie. The input alone now establishes the winning column and
+verifies signed statistics near the floor. The source-free check can
+only assess consistency with the reported signs. A separate test rejects
+a negative zero where the generator always floors the maximum at positive
+zero. The changes leave the published selection result unchanged.

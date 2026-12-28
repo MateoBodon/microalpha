@@ -4,7 +4,9 @@
 
 [Replay and guide checks](docs/agent_runs/20261228_004032_ticket-100_replay-guide/RESULTS.md)
 reproduced the selection test in order and identified a separate problem in
-the rolling simulation. The example appears to gain 22.29% on one restart.
+the rolling simulation. A second review added source checks for the
+sign of a score near zero and the winning column before rounding.
+The rolling example appears to gain 22.29% on one restart.
 Keep its results on hold. The market case uses a separate calculation.
 
 ## 2025-12-20

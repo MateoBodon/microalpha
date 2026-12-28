@@ -80,13 +80,19 @@ resamples, a cash benchmark and matched dates.
 ### When printed zero hides a positive number
 
 The generator counts ties before rounding. A positive score smaller than
-half a trillionth can display as zero. In a [synthetic test](https://github.com/MateoBodon/microalpha/blob/225fa689abb08fd8df77d008eb5c37942d20249a/tests/test_market_replay.py#L642), three returns
+half a trillionth can display as zero. In a [synthetic test](https://github.com/MateoBodon/microalpha/blob/a6a0789eef0934224e96035e171ef1a9696f2361/tests/test_market_replay.py#L642), three returns
 of +0.1% followed by three of −0.1% repeat 42 times. They cancel in exact
 arithmetic. Floating-point summation in the four-column calculation left
 a tiny positive score on the review host. The recorded p-value was 0.4945.
 Treating the printed zero as exact would give 1.
 
-The ordinary source check recomputes exposures independently. The seeded
+The ordinary source check recomputes exposures independently. Even without
+a seed it checks signed scores near zero using the v1 calculation order
+and identifies the winning column before rounding. A report can list
+four identical scores when one was larger at full precision. A source
+file can settle that question. The simulated count may still be uncertain.
+
+The seeded
 check also matches the v1 parser, rolling calculation, summation order and
 quantile convention. Look for `positive_threshold_printed_as_zero` in
 `resampling`. Near a tie, a change of numerical environment can change

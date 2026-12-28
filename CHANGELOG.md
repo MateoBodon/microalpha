@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file. The format 
   Reported paired uncertainty and retained the original market-case receipt.
 - Checked all five path summaries, annual folds and cost assumptions. Enforced
   p = 1 at an exact zero threshold and distinguished a rounded zero.
+  Used the source to check signs at the floor and identify the winner before rounding.
 - Added `verify --require-market`, optional `--input` with `--resample-seed`,
   and an interactive guide to the 16 edits from `replay-test --details`.
 - Updated the source installation and API examples. Flagged date overlap,

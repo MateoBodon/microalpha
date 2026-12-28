@@ -11,7 +11,7 @@ headline copy describe only the reference snapshot. Never cite a custom
 market-demo input as that snapshot. Use the independent replay described in
 docs/market-case.md to check ledger semantics and cash-relative ratios.
 
-A pass is conditional on the listed checks. Inspect skipped_checks and outside_scope in the CLI output. The replay bounds quantization errors and cannot establish the authenticity of the supplied files. A printed zero can mask a positive selection score. Optional resampling needs the original input and an explicit seed assumption. The v1 receipt omits that seed.
+A pass is conditional on the listed checks. Inspect skipped_checks and outside_scope in the CLI output. The replay bounds quantization errors and cannot establish the authenticity of the supplied files. A printed zero can mask a positive selection score. Optional resampling needs the original input and an explicit seed assumption. The v1 receipt omits that seed. Without the input, signed statistics are only claims in the supplied files. Use the source to check those signs and distinguish candidates that tie at displayed precision.
 
 ## Rolling simulator results on hold
 

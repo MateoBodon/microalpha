@@ -22,3 +22,8 @@ After the examples ran, the strict documentation build passed. Layout
 checks covered twelve views at 320, 390 and 1,280 pixels. The guide uses
 local system fonts. Charts link to the full-size SVGs. The sample
 profiling command produced a readable Python profile.
+
+The final code run after review passed 222 tests with one deselected,
+159 warnings and 78.66% measured coverage. The original 15 files still
+matched byte for byte. Four new failure cases were reproduced before
+the fix and rerun after it.

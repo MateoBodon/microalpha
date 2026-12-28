@@ -17,7 +17,7 @@ and Python 3.12. The source supports 3.10–3.13. The namesake package on PyPI i
 git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
 git sparse-checkout set src scripts docs/assets/market_case docs/assets/audit_lab configs data/sample
-git checkout --detach 225fa689abb08fd8df77d008eb5c37942d20249a
+git checkout --detach a6a0789eef0934224e96035e171ef1a9696f2361
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
