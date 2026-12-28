@@ -709,3 +709,71 @@ def test_near_cap_compares_gaps_before_ill_conditioned_scores(tmp_path):
     _change(report, "metrics.json", "selection_control." + key, changed)
     with pytest.raises(ValueError, match="source lookback_63 ordered statistic"):
         verify_artifact_dir(report, input_path=source)
+
+
+@pytest.mark.parametrize(
+    ("last", "false_statistic"),
+    [
+        (-0.000999999999996, -0.0),
+        (-0.000999999999996, -1e-12),
+        (-0.001000000000004, 0.0),
+    ],
+)
+def test_no_seed_needed_to_check_a_rehashed_score_sign(tmp_path, last, false_statistic):
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, last)
+    run_market_case(report, input_path=source)
+    selection = json.loads((report / "selection.json").read_bytes())
+    scores = selection["candidate_statistics"]
+    assert all(
+        x == 0 and math.copysign(1, x) != math.copysign(1, false_statistic)
+        for x in scores.values()
+    )
+    for filename, prefix in (
+        ("selection.json", ""),
+        ("metrics.json", "selection_control."),
+    ):
+        _change(
+            report,
+            filename,
+            prefix + "candidate_statistics",
+            dict.fromkeys(scores, false_statistic),
+        )
+        _change(report, filename, prefix + "p_value", 1.0)
+    # Both selection records and their hashes agree; the source disagrees.
+    verify_artifact_dir(report)
+    for seed in (None, 20260715):
+        with pytest.raises(ValueError, match="source lookback_21 ordered statistic"):
+            verify_artifact_dir(report, input_path=source, resample_seed=seed)
+
+
+def test_source_resolves_a_tie_between_rounded_scores(tmp_path):
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, -0.000999999999996)
+    run_market_case(report, input_path=source)
+    selection = json.loads((report / "selection.json").read_bytes())
+    assert selection["best_candidate"] == "lookback_21"
+    _change(report, "selection.json", "best_candidate", "lookback_126")
+    _change(report, "metrics.json", "selection_control.best_candidate", "lookback_126")
+    verify_artifact_dir(report)
+    with pytest.raises(ValueError, match="source best candidate"):
+        verify_artifact_dir(report, input_path=source)
+
+
+def test_generator_floor_never_writes_negative_zero(tmp_path):
+    source, report = tmp_path / "factors.csv", tmp_path / "case"
+    _near_zero_factors(source, -0.001000000000004)
+    run_market_case(report, input_path=source)
+    saved = json.loads((report / "selection.json").read_bytes())
+    assert saved["observed_statistic"] == 0
+    draws = saved["distribution"]
+    _change(report, "selection.json", "observed_statistic", -0.0)
+    _change(report, "metrics.json", "selection_control.observed_statistic", -0.0)
+    with pytest.raises(ValueError, match="max statistic"):
+        verify_artifact_dir(report)
+    _change(report, "selection.json", "observed_statistic", 0.0)
+    _change(report, "metrics.json", "selection_control.observed_statistic", 0.0)
+    draws[draws.index(0)] = -0.0
+    _change(report, "selection.json", "distribution", draws)
+    with pytest.raises(ValueError, match="selection distribution"):
+        verify_artifact_dir(report)

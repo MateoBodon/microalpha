@@ -173,7 +173,7 @@ def _selection(
         values.shape == (1999,)
         and selection["num_bootstrap"] == 1999
         and np.isfinite(values).all()
-        and (values >= 0).all()
+        and not np.signbit(values).any()
         and all(round(float(x), 6) == x for x in distribution)
         and all(
             type(x) in (float, int) and math.isfinite(x)
@@ -189,7 +189,11 @@ def _selection(
         all(round(x, 12) == x for x in stats.values()), "selection statistic precision"
     )
     observed = max(0.0, max(stats.values()))
-    _require(selection["observed_statistic"] == observed, "max statistic")
+    _require(
+        selection["observed_statistic"] == observed
+        and math.copysign(1.0, selection["observed_statistic"]) > 0,
+        "max statistic",
+    )
     _require(
         stats[selection["best_candidate"]] == max(stats.values()), "best candidate"
     )
@@ -238,8 +242,9 @@ def _source_replay(
     daily: pd.DataFrame,
     static: float,
     stats: dict[str, float],
+    winner: str,
     skipped: list[str],
-) -> tuple[bool, bytes]:
+) -> tuple[bool, bytes, bool]:
     """Check four rules and pass the same verified bytes to optional seeded replay."""
     raw = source.read_bytes()
     _require(
@@ -308,8 +313,10 @@ def _source_replay(
     _check("source turnover", daily.turnover, np.abs(np.diff(w[:-1])))
     # All four observed candidate statistics can be independently reconstructed.
     zero_differentials = True
-    ordered: np.ndarray | None = None
-    for column, n in enumerate((21, 42, 63, 126)):
+    widths = (21, 42, 63, 126)
+    ordered, _ = _v1_paths(raw, len(daily))
+    scores = _scores(ordered)
+    for column, n in enumerate(widths):
         history = np.lib.stride_tricks.sliding_window_view(np.asarray(factors), n)
         trailing = history[split - 1 - n : -1]
         exposure = 0.1 / np.maximum(trailing.std(axis=1) * math.sqrt(252), 0.1 / 1.5)
@@ -330,20 +337,31 @@ def _source_replay(
             # unit. Subtracting their returns before standardizing can amplify
             # one ulp. Compare the daily gaps and the stored v1 statistic
             # separately, without relaxing the regular score tolerance.
-            if ordered is None:
-                ordered, _ = _v1_paths(raw, len(daily))
             _check(
                 f"source {field} gaps", ordered[:, column], delta, np.finfo(float).eps
             )
-            exact = round(float(_scores(ordered)[column]), 12)
-            _require(stats[field] == exact, f"source {field} ordered statistic")
             skipped.append(
                 f"source {field}: low dispersion precludes the independent ratio. "
                 "Checked daily differences and the v1 calculation order."
             )
         else:
             _check(f"source {field}", stats[field], t, 1e-7)
-    return zero_differentials, raw
+        # Numeric equality and the ordinary tolerance both ignore a forged
+        # minus sign on zero. Check the generator's signed, printed result
+        # wherever that tolerance could conceal the side of the floor.
+        exact = round(float(scores[column]), 12)
+        if sigma <= 1e-8 or min(abs(exact), abs(stats[field])) <= 1e-7:
+            _require(
+                stats[field] == exact
+                and math.copysign(1.0, stats[field]) == math.copysign(1.0, exact),
+                f"source {field} ordered statistic",
+            )
+    # The winning column is chosen before rounding. Equal printed scores
+    # need not share a rank, and exact ties use the first column.
+    _require(
+        winner == f"lookback_{widths[int(np.argmax(scores))]}", "source best candidate"
+    )
+    return zero_differentials, raw, bool(scores.max() <= 0.0)
 
 
 def replay_market(
@@ -446,7 +464,15 @@ def replay_market(
     skipped: list[str] = []
     stats, selection = _selection(root, metrics, daily, skipped)
     rebuilt = (
-        _source_replay(source, manifest, daily, static, stats, skipped)
+        _source_replay(
+            source,
+            manifest,
+            daily,
+            static,
+            stats,
+            metrics["selection_control"]["best_candidate"],
+            skipped,
+        )
         if source is not None
         else None
     )
@@ -459,6 +485,13 @@ def replay_market(
             and selection["implied_exceedances"] == draws
             and selection["possible_exceedances"][0] == 0,
             "selection p-value or distribution for identical returns",
+        )
+        selection["possible_exceedances"] = [draws, draws]
+    elif rebuilt is not None and rebuilt[2]:
+        draws = selection["draws"]
+        _require(
+            selection["implied_exceedances"] == draws,
+            "selection p-value at source zero floor",
         )
         selection["possible_exceedances"] = [draws, draws]
     elif (
