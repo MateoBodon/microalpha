@@ -826,3 +826,10 @@ execution modes to reconcile to independently computed balances,
 choices and fills, a holdout calendar without internal overlap and
 sample reports that preserve the earlier files. See the [account guide](rolling-accounts.md) and
 [verification record](agent_runs/20261228_012325_ticket-101_rolling-accounts/TESTS.md).
+
+## ticket-102 — Compare three portfolios on a phone
+
+Keep the market and fixed mix visible beside the daily rule. Retain all
+12 figures, the cost assumptions, the paired uncertainty and the
+separate test of four lookbacks. Check the arithmetic and narrowest
+layout against the [reading record](agent_runs/20261228_111206_ticket-102_market-comparison/TESTS.md).

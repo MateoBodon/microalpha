@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+- Kept the fixed portfolio visible next to the market and daily rule on
+  narrow screens. The [comparison](README.md) uses the same reported values.
 - Fixed overlapping test dates and reset gains in rolling accounts.
   The bundled example now has seven complete tests through September
   2021. Preserve the earlier reports as historical records.

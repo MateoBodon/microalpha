@@ -1,0 +1,40 @@
+{
+  "run_name": "20261228_111206_ticket-102_market-comparison",
+  "ticket_id": "ticket-102",
+  "git_sha_before": "36b6a2acc7dcb13c1f5882573feff28576f24935",
+  "git_sha_after": null,
+  "branch": "feat/ticket-102-market-comparison",
+  "timestamp_local": "2026-12-28T06:12:06-05:00",
+  "started_at_utc": "2026-12-28T11:12:06Z",
+  "finished_at_utc": "2026-12-28T11:23:13Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Codex documentation pass. Run name uses UTC. Pre-publication check on a sparse copy of the listed base. No numerical changes."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "regression-test-and-existing-market-aggregates",
+    "wrds_data_root": "",
+    "license_notes": "No retrieval, source replay or redistribution of daily observations."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c461a36b19eece35611c5c18208b62fcc57211135d8083b4d9486dd0c810cf28"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [],
+    "reports": [
+      "README.md"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  }
+}
