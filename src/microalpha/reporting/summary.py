@@ -389,7 +389,12 @@ def generate_summary(
     lines.append("")
     lines.extend(_render_metric_table(metrics))
     lines.append("")
-    if not single:
+    from .daily_controls import daily_comparison
+
+    comparison = daily_comparison(artifact_dir)
+    if comparison:
+        lines.extend(comparison.lines)
+    else:
         lines.extend(_render_baselines_section(artifact_dir, output_path, metrics))
 
     if degenerate_reasons:
@@ -438,7 +443,9 @@ def generate_summary(
             ]
         )
     else:
-        lines.append("_Bootstrap distribution unavailable._")
+        lines.append(
+            "_No resampled paths are available. The current simulator skips resampling with fewer than three marks or no measurable return dispersion._"
+        )
     lines.append("")
 
     lines.append("## Top Exposures")
@@ -460,8 +467,27 @@ def generate_summary(
 
     lines.append("## Cost & Metadata Robustness")
     lines.append("")
-    cost_section = _render_cost_section(cost_path)
-    cost_breakdown = _render_cost_breakdown(cost_path)
+    costs = _load_json(cost_path) if cost_path.exists() else None
+    if single:
+        from .robustness import DEFAULT_MULTIPLIERS, compute_cost_sensitivity
+
+        factors = (
+            costs.get("multipliers") if costs is not None else list(DEFAULT_MULTIPLIERS)
+        )
+        if (
+            not isinstance(factors, list)
+            or not factors
+            or not all(type(x) in (float, int) for x in factors)
+        ):
+            raise ValueError("Cost table requires numeric multipliers.")
+        current = compute_cost_sensitivity(artifact_dir, multipliers=factors)
+        if costs is not None and current != costs:
+            raise ValueError(
+                "Cost table differs from the ledger. Rebuild with microalpha report."
+            )
+        costs = current
+    cost_section = _render_cost_section(costs)
+    cost_breakdown = _render_cost_breakdown(costs)
     coverage_section = _render_coverage_section(coverage_path)
     if cost_section:
         lines.append(cost_section)
@@ -620,10 +646,9 @@ def _render_baseline_missing(status: Mapping[str, object]) -> list[str]:
     return lines
 
 
-def _render_cost_breakdown(cost_path: Path) -> str | None:
-    if not cost_path.exists():
+def _render_cost_breakdown(payload: Mapping[str, object] | None) -> str | None:
+    if payload is None:
         return None
-    payload = _load_json(cost_path)
     cost_basis = payload.get("cost_basis") if isinstance(payload, Mapping) else None
     if not isinstance(cost_basis, Mapping) or not cost_basis:
         return None
@@ -728,7 +753,9 @@ def _detect_degenerate_reasons(
         else:
             variance = float(returns.var(ddof=0))
             if abs(variance) <= 1e-12:
-                reasons.append("returns variance is zero (flat equity curve)")
+                reasons.append(
+                    "Return variance is at most 1e-12. Small variation can make ratios unstable."
+                )
 
     return reasons
 
@@ -793,10 +820,9 @@ def _render_factor_section(
     return "\n".join(lines)
 
 
-def _render_cost_section(cost_path: Path) -> str | None:
-    if not cost_path.exists():
+def _render_cost_section(payload: Mapping[str, object] | None) -> str | None:
+    if payload is None:
         return None
-    payload = _load_json(cost_path)
     grid = payload.get("grid") if isinstance(payload, Mapping) else None
     if not isinstance(grid, list) or not grid:
         return "_Cost sensitivity unavailable._"

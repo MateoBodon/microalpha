@@ -50,6 +50,7 @@ from .metrics import compute_metrics
 from .order_flow import OrderFlowDiagnostics
 from .portfolio import Portfolio
 from .risk import bootstrap_sharpe_ratio
+from .risk_stats import returns_are_flat
 from .slippage import (
     LinearImpact,
     LinearPlusSqrtImpact,
@@ -253,6 +254,22 @@ def run_from_config(
             ),
         )
 
+    if strategy_name in {"CrossSectionalMomentum", "FlagshipMomentumStrategy"}:
+        strategy = strategy_class(**strategy_params)
+    else:
+        strategy = strategy_class(symbol=symbol, **strategy_params)
+    if isinstance(data_handler, StrictDailyPanel):
+        from .reporting.daily_controls import save_controls
+
+        manifest.config_summary["controls_sha256"] = save_controls(
+            artifacts_dir,
+            data_handler.frames,
+            strategy.universe,
+            float(initial_cash),
+            manifest.config_summary["panel_sha256"],
+        )
+        write_manifest(manifest, str(artifacts_dir), pending=True)
+
     trade_logger = JsonlWriter(str(artifacts_dir / "trades.jsonl"))
     capital_policy = resolve_capital_policy(cfg.capital_policy)
 
@@ -343,10 +360,6 @@ def run_from_config(
     executor = executor_cls(data_handler=data_handler, **exec_kwargs)
     broker = SimulatedBroker(executor)
 
-    if strategy_name in {"CrossSectionalMomentum", "FlagshipMomentumStrategy"}:
-        strategy = strategy_class(**strategy_params)
-    else:
-        strategy = strategy_class(symbol=symbol, **strategy_params)
     if hasattr(strategy, "sector_map") and strategy.sector_map:
         portfolio.sector_of.update(strategy.sector_map)
     engine_rng = np.random.default_rng(root_rng.integers(2**32))
@@ -649,7 +662,12 @@ def _persist_bootstrap(
     }
 
     df = metrics.get("equity_df")
-    if isinstance(df, pd.DataFrame) and not df.empty:
+    # A placeholder zero must not be displayed as a resampled path.
+    if (
+        isinstance(df, pd.DataFrame)
+        and len(df) >= 3
+        and not returns_are_flat(df["returns"].to_numpy())
+    ):
         returns = df["returns"].to_numpy()
         bootstrap = bootstrap_sharpe_ratio(
             returns,

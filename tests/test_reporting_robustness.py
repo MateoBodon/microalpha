@@ -182,7 +182,7 @@ def test_summary_flags_degenerate_run(tmp_path: Path) -> None:
     text = summary_path.read_text(encoding="utf-8")
     assert "Run is degenerate" in text
     assert "num_trades == 0" in text
-    assert "returns variance is zero" in text
+    assert "Return variance is at most 1e-12" in text
 
 
 def test_borrow_coverage_counts_only_added_shorts(tmp_path):
@@ -239,3 +239,36 @@ def test_a_cost_is_applied_once_at_its_exact_mark(tmp_path):
     trades.write_text("not a fill\n")
     with pytest.raises(ValueError):
         compute_cost_sensitivity(tmp_path)
+
+
+def test_cost_table_uses_the_headline_flat_return_rule(tmp_path):
+    from microalpha.metrics import compute_metrics
+
+    marks = [{"timestamp": i, "equity": 100.0 * 1.0001**i} for i in range(1, 5)]
+    headline = compute_metrics(marks, 0.0, initial_equity=100.0)
+    headline["equity_df"].to_csv(tmp_path / "equity_curve.csv", index=False)
+    (tmp_path / "trades.jsonl").touch()
+    result = compute_cost_sensitivity(tmp_path)
+    assert headline["sharpe_ratio"] == 0.0
+    for row in [result["baseline"], *result["grid"]]:
+        assert row["sharpe_ratio"] == headline["sharpe_ratio"]
+        assert row["cagr"] == pytest.approx(headline["cagr"])
+        assert row["mar"] == 0.0
+
+
+def test_rounding_noise_cannot_turn_into_heroic_bootstrap_ratios(tmp_path):
+    from microalpha.metrics import compute_metrics
+    from microalpha.risk_stats import sharpe_stats
+    from microalpha.runner import _persist_bootstrap
+
+    marks = [{"timestamp": i, "equity": 100 * 1.0001**i} for i in range(1, 5)]
+    headline = compute_metrics(marks, 0, initial_equity=100)
+    assert headline["final_equity"] > 100
+    path, stats = _persist_bootstrap(headline, tmp_path, simulations=12)
+    assert json.loads(Path(path).read_text()) == []
+    assert stats["bootstrap_samples"] == 0
+    assert "bootstrap_nonpositive_share" not in stats
+    outcomes = headline["equity_df"]["returns"]
+    assert sharpe_stats(outcomes)["sharpe"] == 0
+    # A wider spread still carries information even if a warning flags its size.
+    assert sharpe_stats(pd.Series([0.0000995, 0.0001005]))["sharpe"] > 0

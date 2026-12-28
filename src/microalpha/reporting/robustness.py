@@ -13,7 +13,7 @@ import yaml
 
 from microalpha.manifest import load_manifest
 from microalpha.market_metadata import SymbolMeta, load_symbol_meta
-from microalpha.risk_stats import sharpe_stats
+from microalpha.metrics import compute_metrics
 
 DEFAULT_MULTIPLIERS: tuple[float, ...] = (0.5, 1.0, 2.0)
 
@@ -61,7 +61,9 @@ def compute_cost_sensitivity(
     persists at every later mark. Borrowing fees stay in the original path.
     """
     folder = Path(artifact_dir)
-    ledger = pd.read_csv(folder / "equity_curve.csv")
+    ledger = pd.read_csv(
+        folder / "equity_curve.csv", converters={"equity": float, "returns": float}
+    )
     if {"fold_id", "opening_cash", "local_equity"}.intersection(ledger):
         raise ValueError(
             "Cannot pool local costs across independently funded accounts."
@@ -85,6 +87,10 @@ def compute_cost_sensitivity(
     if any(not math.isfinite(r) or r <= -1 for r in returns):
         raise ValueError("Invalid returns.")
     opening = equity.iloc[0] / (1 + returns.iloc[0])
+    manifest = load_manifest(folder, required=False) or {}
+    config = manifest.get("config_summary", {})
+    if config.get("strict_daily") is True:
+        opening = float(config["opening_cash"])
     if not math.isfinite(opening) or opening <= 0:
         raise ValueError("Invalid opening value.")
     if not all(
@@ -123,7 +129,7 @@ def compute_cost_sensitivity(
             borrow_total = float(value)
             if not math.isfinite(borrow_total):
                 raise ValueError("Expected finite borrowing costs.")
-    base_metrics = _metrics_from_returns(returns, periods_per_year=periods_per_year)
+    base_metrics = _metrics_from_marks(equity, opening, periods_per_year)
 
     grid = []
     for multiplier in multipliers:
@@ -132,10 +138,7 @@ def compute_cost_sensitivity(
         marks = equity - (multiplier - 1) * running
         if any(not math.isfinite(x) or x <= 0 for x in marks):
             raise ValueError("Cost scenario exhausts the account.")
-        adjusted_returns = marks / marks.shift(fill_value=opening) - 1
-        metrics = _metrics_from_returns(
-            adjusted_returns, periods_per_year=periods_per_year
-        )
+        metrics = _metrics_from_marks(marks, opening, periods_per_year)
         cost_drag = (base_metrics["cagr"] - metrics["cagr"]) * 10_000.0
         grid.append(
             {
@@ -165,35 +168,21 @@ def compute_cost_sensitivity(
     }
 
 
-def _metrics_from_returns(
-    returns: pd.Series, *, periods_per_year: int = 252
+def _metrics_from_marks(
+    marks: pd.Series, opening: float, periods_per_year: int
 ) -> Mapping[str, float]:
-    if returns.empty:
-        return {
-            "sharpe_ratio": 0.0,
-            "max_drawdown": 0.0,
-            "cagr": 0.0,
-            "mar": 0.0,
-        }
-
-    sharpe_summary = sharpe_stats(returns=returns, periods=periods_per_year, ddof=0)
-    sharpe = float(sharpe_summary["sharpe"])
-
-    curve = (1.0 + returns).cumprod()
-    running_max = curve.cummax().clip(lower=1.0)
-    drawdown = (running_max - curve) / running_max
-    max_dd = float(drawdown.max() if not drawdown.empty else 0.0)
-
-    years = max(len(returns) / periods_per_year, 1e-9)
-    ending_value = float(curve.iloc[-1]) if not curve.empty else 1.0
-    cagr = float(ending_value ** (1.0 / years) - 1.0)
-    mar = float(cagr / max(max_dd, 1e-9)) if max_dd > 0 else 0.0
-
+    """Use exactly the headline definitions, including the flat-return rule."""
+    summary = compute_metrics(
+        [{"timestamp": i, "equity": float(v)} for i, v in enumerate(marks)],
+        0.0,
+        periods=periods_per_year,
+        initial_equity=opening,
+    )
     return {
-        "sharpe_ratio": sharpe,
-        "max_drawdown": max_dd,
-        "cagr": cagr,
-        "mar": mar,
+        "sharpe_ratio": summary["sharpe_ratio"],
+        "max_drawdown": summary["max_drawdown"],
+        "cagr": summary["cagr"],
+        "mar": summary["calmar_ratio"],
     }
 
 

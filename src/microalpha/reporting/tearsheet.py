@@ -101,7 +101,15 @@ def render_tearsheet(
     equity_path.parent.mkdir(parents=True, exist_ok=True)
     bootstrap_path.parent.mkdir(parents=True, exist_ok=True)
 
+    from .daily_controls import daily_comparison
+
     folder = Path(equity_csv).resolve().parent
+    comparison = daily_comparison(folder)
+    if (
+        comparison
+        and Path(equity_csv).resolve() != (folder / "equity_curve.csv").resolve()
+    ):
+        raise ValueError("The controls belong to the recorded account ledger.")
     meta = load_manifest(folder, required=False) or {}
     info = meta.get("config_summary", {})
     if meta.get("run_invalid", False) is not False or isinstance(
@@ -147,12 +155,16 @@ def render_tearsheet(
             last = pd.to_datetime(json.loads(events[-1])["timestamp"], unit="ns")
             if last not in equity.index:
                 raise ValueError("Last fill outside the account calendar.")
-    fig_equity = Figure(figsize=(9.6, 6.55), facecolor=paper)
+    fig_equity = Figure(figsize=(9.6, 7.1 if comparison else 6.55), facecolor=paper)
     upper, lower = fig_equity.subplots(
         2, 1, sharex=True, gridspec_kw={"height_ratios": [1.7, 1]}
     )
     fig_equity.subplots_adjust(
-        left=0.165, right=0.96, bottom=0.115, top=0.765, hspace=0.46
+        left=0.165,
+        right=0.96,
+        bottom=0.115,
+        top=0.71 if comparison else 0.765,
+        hspace=0.46,
     )
     for ax in (upper, lower):
         style(ax)
@@ -175,14 +187,30 @@ def render_tearsheet(
         loc="right",
         pad=10,
     )
-    upper.axhline(opening, color=muted, alpha=0.6, linewidth=1)
-    upper.plot(equity.index, equity.values, color=teal, lw=1.45)
+    cash = upper.axhline(opening, color=muted, alpha=0.8, linewidth=1.1)
+    if comparison:
+        (basket,) = upper.plot(
+            equity.index, comparison.basket, color="#99511d", ls="-.", lw=1.25
+        )
+    (net,) = upper.plot(equity.index, equity.values, color=teal, lw=1.45)
+    if comparison:
+        fig_equity.legend(
+            [net, basket, cash],
+            ["Account after costs", "Equal dollars before costs", "Idle cash"],
+            loc="upper left",
+            bbox_to_anchor=(0.035, 0.852),
+            ncol=3,
+            frameon=False,
+            labelcolor=ink,
+            handlelength=3.0,
+            fontsize=10.5,
+        )
     upper.yaxis.set_major_locator(MaxNLocator(nbins=5, min_n_ticks=3))
     upper.yaxis.set_major_formatter(
         StrMethodFormatter("${x:,.2f}" if np.ptp(equity.values) < 10 else "${x:,.0f}")
     )
     lower.set_title(
-        "Decline from the previous high",
+        "Account decline from the previous high",
         fontsize=11.5,
         color=ink,
         loc="left",

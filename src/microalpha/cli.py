@@ -255,6 +255,7 @@ def main() -> None:
             raise SystemExit("Artifact directory missing equity_curve.csv")
 
         from .manifest import ManifestLoadError
+        from .reporting.daily_controls import daily_comparison
         from .reporting.linked import linked_manifest, render_linked
 
         try:
@@ -282,6 +283,8 @@ def main() -> None:
                     )
                 )
                 return
+            # Reject a missing or mismatched comparison before writing any plots.
+            daily_comparison(artifact_dir)
         except (KeyError, TypeError, ValueError, OSError, ManifestLoadError) as exc:
             parser.error(f"report failed: {exc}")
 

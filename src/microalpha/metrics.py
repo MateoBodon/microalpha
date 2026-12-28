@@ -9,7 +9,7 @@ from typing import Any, Dict, Mapping, Optional, Sequence
 import numpy as np
 import pandas as pd
 
-from .risk_stats import sharpe_stats
+from .risk_stats import returns_are_flat, sharpe_stats
 
 
 def _checked_curve(
@@ -65,13 +65,6 @@ def _annual_growth(opening: float, closing: float, count: int, periods: int) -> 
         raise ValueError("annual growth exceeds the supported range") from exc
 
 
-def _flat(values: np.ndarray) -> bool:
-    # Two rounded prices per return and up to two returns per active return.
-    # Do not invert dispersion within eight ulps of the gross return scale.
-    low, high = float(values.min()), float(values.max())
-    return high - low <= 8 * math.ulp(max(1.0, abs(low), abs(high)))
-
-
 def _relative_metrics(
     curve: pd.DataFrame,
     benchmark: Sequence[Mapping[str, float | int]],
@@ -91,11 +84,11 @@ def _relative_metrics(
     returns = curve["returns"].to_numpy()[1 - offset :]
     alpha = beta = information = 0.0
     if len(reference) >= 2:
-        if not _flat(reference):
+        if not returns_are_flat(reference):
             beta = float(np.cov(returns, reference, ddof=0)[0, 1] / reference.var())
             alpha = float((returns.mean() - beta * reference.mean()) * periods)
         active = returns - reference
-        if not _flat(active):
+        if not returns_are_flat(active):
             information = float(math.sqrt(periods) * active.mean() / active.std())
     return alpha, beta, information
 
@@ -215,11 +208,8 @@ def compute_metrics(
         cagr = _annual_growth(
             initial_equity, float(equity_series.iloc[-1]), len(df), periods
         )
-        if _flat(returns.to_numpy()):
-            sharpe = sharpe_se = sharpe_tstat = 0.0
-            sharpe_ci_low = sharpe_ci_high = 0.0
-            if returns.min() == returns.max():
-                ann_vol = 0.0
+        if returns.min() == returns.max():
+            ann_vol = 0.0
     elif len(equity_series) > 1:
         total_return = float(equity_series.iloc[-1] / equity_series.iloc[0] - 1.0)
         years = max(float(len(df)) / periods, 1e-9)
