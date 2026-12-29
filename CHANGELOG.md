@@ -4,6 +4,10 @@
 
 ### Market study
 
+- The [Sharpe comparison](docs/market-case.md#how-uncertain-is-the-difference)
+  now explains the estimate and its uncertainty even when a reader
+  sees only the text. The [chart](docs/assets/replay_intervals.svg)
+  includes the three ranges in its accessible description.
 - Compare the daily volatility target with a fixed mix and the US
   market on one scale. The [study](docs/index.md) now shows annual
   return before costs, after costs and at five times the modeled

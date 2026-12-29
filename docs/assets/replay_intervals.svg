@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 436" width="880" height="436" role="img" aria-labelledby="title detail">
-<title id="title">Excess Sharpe, strategy minus either benchmark</title>
-<desc id="detail">All three paired confidence intervals include zero. The table in market-case.md lists the exact endpoints.</desc>
+<title id="title">Difference in Sharpe over cash, January 2017 to September 2025</title>
+<desc id="detail">For the daily rule relative to the fixed mix or the US market, the annualized difference is +0.122. All three paired 95% intervals include zero. With blocks averaging 5 trading sessions, the interval runs from −0.261 to +0.474. At 15 sessions, the interval runs from −0.240 to +0.478. At 60 sessions, the interval runs from −0.215 to +0.422.</desc>
 <rect width="880" height="436" rx="14" fill="#f7f8f4"/>
 <g font-family="Arial, Helvetica, sans-serif">
 <text x="34" y="39" font-size="15" font-weight="700" text-anchor="start" fill="#036758">MARKET RISK     /     JAN 2017 – SEP 2025</text>

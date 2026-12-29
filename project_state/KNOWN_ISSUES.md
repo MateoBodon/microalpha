@@ -6,6 +6,14 @@
 
 ## Market case v1
 
+GitHub omits the guide’s chart styles. The [Sharpe comparison](../docs/market-case.md#how-uncertain-is-the-difference)
+therefore gives the interval bounds in text. Keep them in sync with
+the [plot](../docs/assets/replay_intervals.svg) when the study changes.
+
+The [plot script](../scripts/plot_market_replay.py) checks the receipt
+digest in the replay summary. A change to the generator’s source can
+invalidate an older summary even if the study outputs are unchanged.
+
 The code license does not establish redistribution rights for the factor
 input or its daily ledger. Keep both out of the documentation build.
 The site filter has no effect on source history or existing copies.

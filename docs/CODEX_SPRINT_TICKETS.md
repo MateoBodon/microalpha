@@ -841,3 +841,11 @@ costs change its return. Keep the Sharpe intervals separate from
 the four-rule selection test. Preserve the source definitions, cost
 assumptions and earlier guide addresses. Check the public guide on
 small and large screens. [Verification record](agent_runs/20261229_101100_ticket-103_market-study/TESTS.md).
+
+## ticket-104 — Sharpe intervals in the market study
+
+Make the interval estimates readable on GitHub and in the guide.
+Give the downloadable chart a description that includes the estimate
+and each range. Preserve the published numbers and compare the chart
+with both saved replay summaries.
+[Checks](agent_runs/20261229_223109_ticket-104_sharpe-intervals/TESTS.md).

@@ -108,13 +108,16 @@ The daily rule’s [market exposure](factors.md) varies, so its Sharpe can diffe
 
 ## Uncertainty in the Sharpe comparison
 
-The daily rule led each benchmark by **0.122**. A paired bootstrap
-keeps all three portfolios on the same dates and resamples consecutive
-sessions together. Varying the typical length of those blocks changes
-the interval, but every interval includes zero.
+The daily rule’s Sharpe ratio over cash was **0.122 higher** than
+the ratio for either benchmark. All three confidence intervals for
+that gap extend below zero.
+
+The paired bootstrap draws blocks of consecutive trading sessions,
+using the same dates for all three portfolios. Longer blocks keep
+more of each market rally or selloff together.
 
 <figure class="intervals" aria-label="Difference in annualized Sharpe over cash, daily target minus either benchmark">
-  <figcaption>Paired 95% intervals for the difference in Sharpe</figcaption>
+  <figcaption>95% intervals for the Sharpe difference by mean block length</figcaption>
   <dl>
     <div>
       <dt>5 sessions</dt>
@@ -132,14 +135,15 @@ the interval, but every interval includes zero.
       <dd class="track" aria-hidden="true"><span style="--left:10.65%;--right:9.77%"></span></dd>
     </div>
   </dl>
-  <p>The vertical line marks zero. Each dot marks the same estimate, +0.122.
-  Row labels give the mean block length.</p>
+  <p class="interval-key"><span class="equal">Equal ratios (0)</span><br>
+  <span class="estimate">Observed gap (+0.122)</span></p>
 </figure>
 
-The 15-session setting matches the original selection test. The other
-rows change the mean block length and random stream. All three reuse the
-same history and assume that dependence between returns is stable over time.
-[Full interval plot (SVG)](assets/replay_intervals.svg).
+The original selection test used a mean block length of 15 sessions.
+Each row uses a different random stream, so changes in the endpoints
+reflect both the block length and the draw of dates. The calculation
+assumes that dependence between returns is stable over time.
+[Compare the intervals on a common scale (SVG)](assets/replay_intervals.svg).
 
 These intervals hold the trading rule fixed. A
 [separate comparison of four lookbacks](reproducibility.md#two-different-questions)

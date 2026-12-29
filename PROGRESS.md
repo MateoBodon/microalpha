@@ -2,6 +2,10 @@
 
 ## 2026-12-29
 
+[Ticket 104](docs/agent_runs/20261229_223109_ticket-104_sharpe-intervals/RESULTS.md)
+makes the three Sharpe intervals readable without the guide’s
+stylesheet. The downloadable chart now describes each range.
+
 [Ticket 103](docs/agent_runs/20261229_101100_ticket-103_market-study/RESULTS.md) updates the market
 study and simulator guide. Readers can compare trading costs and
 the uncertainty in Sharpe without access to daily records.
