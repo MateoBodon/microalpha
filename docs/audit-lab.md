@@ -1,15 +1,18 @@
-# What an accounting test can establish
+# Checking the costs in a report<span id="what-an-accounting-test-can-establish"></span>
 
-Audit Lab uses constructed inputs to test reporting code. Keep its
-outputs with the software tests. A change in a test ratio cannot
-measure the size of a real trading cost or a strategy's performance.
+A receipt records the hashes of the report files. If someone changes
+a commission and updates the receipt, the new hashes agree even
+though the commission may be wrong.
 
-A file receipt checks whether the listed bytes changed. To check
-financial arithmetic, [require a market replay](api.md#with-the-original-report).
-The verifier also reports which checks need additional source history.
-A passing replay leaves [source timing and execution](limitations.md)
-unresolved.
+The [market replay](api.md#with-the-original-report) takes a second
+step. It reconstructs the change in exposure and the commission due
+on that change. A trade can have a plausible size and still disagree
+with the position chosen at the preceding close. Reconstructing
+the [decision dates](leakage-safety.md) catches a different class of
+errors than checking a position limit.
 
-Some earlier reports called this a proof of correctness. The tests
-cannot validate a historical stock selection or show that a result
-would survive a comparison with an investable benchmark.
+Audit Lab uses constructed inputs to test this kind of accounting.
+The checks show which discrepancies the code detects. Measuring an
+actual trading cost would require execution records, prices and
+fees. The [market study](market-case.md#who-pays-for-trading) uses a
+cost model instead.

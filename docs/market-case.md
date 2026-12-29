@@ -1,131 +1,168 @@
-# How much did changing exposure help?
+# The cost of reducing drawdowns<span id="how-much-did-changing-exposure-help"></span>
 
-From January 2017 to September 2025, the volatility target had a
-smaller worst loss than either benchmark. The return comparison
-depends on how much risk the benchmark took.
+A portfolio can soften a market decline simply by holding more cash.
+In this backtest the worst loss fell from **34.22%** for the US market
+to **22.38%** for a fixed mix of stocks and cash. Adjusting the stock
+weight each day brought the worst loss down to **15.31%**. The daily
+rule also earned more than the fixed mix, even after paying to trade.
 
-Against a fixed 62.5% market allocation, the target reduced the
-worst drawdown by **7.07 percentage points** and earned **1.10 points
-more** in annualized return. Against the full market, it earned
-**3.37 points less**.
-
-| 2,198 sessions | Target | Market | Fixed |
+| January 2017 to September 2025 | Daily target | Fixed mix | US market |
 | --- | ---: | ---: | ---: |
-| Worst drawdown | −15.31% | −34.22% | −22.38% |
-| Annual compound return | 11.77% | 15.14% | 10.67% |
-| Annualized volatility | 11.37% | 19.25% | 12.03% |
+| Annual compound return | 11.77% | 10.67% | 15.14% |
+| Worst drawdown | −15.31% | −22.38% | −34.22% |
+| Annual volatility | 11.37% | 12.03% | 19.25% |
 | Sharpe over cash | 0.8275 | 0.7058 | 0.7058 |
-| July 2026 total return ratio | 1.0362 | 0.8290 | 0.9030 |
+| Original ratio using total returns | 1.0362 | 0.9030 | 0.8290 |
 
-The target pays modeled trading costs. Neither benchmark pays them.
-Each drawdown measures the decline from that portfolio's own running
-peak, including opening wealth. The original calculation began at the
-first close. Including opening wealth leaves the displayed losses unchanged.
-Return compounds over 252 sessions per year. Annualized volatility uses
-the sample standard deviation of daily total returns.
+Each drawdown starts at that portfolio's own running peak. The worst
+declines need not coincide. The backtest charges trading costs only
+to the daily rule. [Check the cost arithmetic](examples.md#gross-and-net-returns).
 
-## How the two lower-risk portfolios differed
+<a id="how-the-two-lower-risk-portfolios-differed"></a>
 
-Both aimed for 10% annual volatility. The fixed portfolio set its weight
-once by dividing 10% by annualized volatility over 2010–16.
-It held about 62.5% of its value in the market each day and the rest
-in cash. The target repeated the calculation after each close using
-the most recent 21 sessions. The next session carried the new weight.
+## Two ways to target 10% volatility
 
-Both rules use the market's daily excess return to estimate risk and
-cap exposure at 150%. The rolling estimate divides the sum of squared
-deviations by 21. The calibration estimate uses the sample correction,
-dividing by the number of observations less one. Both annualize daily
-volatility by multiplying by the square root of 252. The realized
-volatilities of 11.37% and 12.03% show why a common target does not
-guarantee the same risk.
+**The fixed mix** used the 2010–16 history to estimate annual market
+volatility at about 16%. Dividing the 10% target by that estimate gave
+a stock weight of 62.5%. The model restored that weight every day and
+held the balance in cash.
 
-## Why both benchmarks have the same Sharpe
+**The daily rule** repeated the calculation at each close, using the
+latest 21 market returns above cash. A sufficiently large jump in estimated
+volatility reduced the next session's exposure. In a quiet market, the rule could
+borrow to hold up to 150% in stocks. The same cap applied to the
+fixed mix.
 
-Let `x` be the daily US market return above cash and `w` the fixed
-market weight of 0.625002, rounded. The fixed portfolio earns `w × x`
-above cash. Multiplying every observation by a positive constant
-multiplies its mean and standard deviation by the same amount.
+The timing matters. A price drop can change the following day's
+weight, too late to cushion the loss that prompted the cut. If prices
+rebound immediately, the portfolio participates at the lower weight.
 
-```text
-Sharpe over cash = √252 × mean(x) / sample_sd(x)
-Fixed Sharpe     = √252 × w × mean(x) / (w × sample_sd(x))
-```
+<details class="cost-note">
+  <summary>Volatility, compounding and drawdown conventions</summary>
+  <p>Both estimates use the market’s daily return above cash. The
+  rolling estimate divides the sum of squared deviations by 21.
+  The calibration estimate divides by the number of observations
+  less one. Both multiply the daily standard deviation by √252.</p>
+  <p>The table reports realized volatility using the sample standard
+  deviation of daily total returns. Compound return raises the final
+  wealth multiple to the power 252/2,198 and subtracts one.</p>
+  <p>The replay includes opening capital in the running peak. The
+  July 2026 report started at the first close. Both conventions
+  give the same worst drawdowns here.</p>
+</details>
 
-That explains the identical 0.7058 values. In the July 2026 report,
-the field named `sharpe` used total daily returns in the numerator
-and denominator. Cash varies over time and remains in both series.
-The simple scaling argument no longer applies. The old fixed ratio
-of 0.9030 and market ratio of 0.8290 should stay labeled with that
-definition.
+<a id="who-pays-for-trading"></a>
 
-## How uncertain is the difference?
+## Trading costs
 
-The target led each benchmark by 0.122 in annualized Sharpe over cash.
-Resampling the same dates for all three portfolios gives
-a wide range of plausible differences.
-
-| Mean block length | Paired 95% interval for the gap |
-| ---: | ---: |
-| 5 sessions | −0.261 to +0.474 |
-| 15 sessions | −0.240 to +0.478 |
-| 60 sessions | −0.215 to +0.422 |
-
-[![Every paired interval includes zero. Open the full chart.](assets/replay_intervals.svg)](assets/replay_intervals.svg)
-
-The middle row uses the 15-session setting from the original selection
-test. The other rows vary only the mean block length and random stream.
-All three intervals include zero. They condition on the realized paths
-and assume the dependence in these returns is stable over time.
-The [resampling procedure](reproducibility.md#two-different-questions)
-explains why these intervals and the four-lookback test answer
-different questions. Neither establishes alpha.
-
-## Who pays for trading?
+Annual compound return fell from **11.84%** before costs to **11.77%**
+after costs. Charging five times as much lowered it to **11.50%**.
+That still exceeded the fixed mix's 10.67%. This sensitivity check
+keeps the weights unchanged. It cannot tell us which trades would
+have filled.
 
 The portfolio can lend or borrow at the daily risk-free rate, `RF`.
-For each session the model uses the exposure set at the preceding
-close and the current market excess return, `Mkt_RF`.
+For each session, `w` is the weight set at the previous close and
+`Mkt_RF` is the current market return above cash.
 
 ```text
-gross return = RF + weight × Mkt_RF
-turnover     = |weight − previous weight|
+gross return  = RF + w × Mkt_RF
+turnover      = |w − previous w|
 participation = turnover × $1 million / $20 billion
-cost in basis points = turnover × (0.35 + 0.50 + 10 × √participation)
-net return   = gross return − cost in basis points / 10,000
+cost in bp    = turnover × (0.35 + 0.50 + 10 × √participation)
+net return    = gross return − cost in bp / 10,000
 ```
 
-The cost terms are commission, half the bid–ask spread and assumed
-market impact. The model holds the portfolio size and daily volume
-assumptions fixed. It charges for changes in target weights, ignores
-drift in holdings between closes and gives the fixed portfolio free
-rebalancing.
+The first two charges cover commission and half the bid–ask spread.
+The third models market impact using a $1 million portfolio and
+$20 billion in daily trading volume. Turnover measures changes in
+target weights and ignores how the holdings drift between closes.
 
-Turnover averaged 7.13 times portfolio value per year. Modeled charges
-summed to **6.2 basis points per year**. Compounding the gross and net
-returns separately gives a slightly larger gap of **6.95 basis points**
-in annualized return.
+Annual turnover averaged 7.13 times portfolio value. Adding up the
+daily charges gives **6.2 basis points per year**. Compounding the
+gross and net returns separately gives a gap of **6.95 basis points** in
+annual return. Each charge changes the capital that earns the following returns.
 
-## What the dates mean
+<a id="why-both-benchmarks-have-the-same-sharpe"></a>
 
-The [market generator](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_case.py)
-labels the source as a Kenneth R. French Data Library snapshot from
-an earlier WRDS workflow. It writes that label even if the input
-changes. The [verifier](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_replay.py)
-can check for an exact match to the recorded input. That check
-cannot establish where the data came from or permission to share them.
+## Sharpe ratios and cash
 
-The study uses US market excess returns and the risk-free rate.
-Its 3,960 observations run from 4 January 2010 through 30 September
-2025. The first years set the fixed weight and supply history for
-the rolling rule. The comparison covers the remaining 2,198 sessions,
-starting on 3 January 2017.
+The fixed mix looks better than the market in the July 2026 report's
+`sharpe` field. That ratio used total returns. Cash earned interest,
+and that interest stayed in both the mean and the standard deviation.
 
-The study assumes a return is known after that session's close.
-A one-session lag does not establish when the historical data were
-actually available or at what price an order could have filled. The
-[account simulator](architecture.md) is separate. All years in this
-study belong to one continuous path.
+Subtract cash each day and the difference disappears. Let `x` be
+the market's daily return above cash. The fixed mix earns `w × x`
+above cash, where `w` is positive and constant (0.625002, rounded).
+The weight cancels.
 
-The original report keeps its definitions. [Check the results locally](reproducibility.md)
-or [review the assumptions and credits](limitations.md).
+```text
+Market Sharpe = √252 × mean(x) / sample_sd(x)
+Fixed Sharpe  = √252 × w × mean(x) / (w × sample_sd(x))
+```
+
+The two benchmarks therefore have the same Sharpe over cash, **0.7058**.
+The daily rule’s [market exposure](factors.md) varies, so its Sharpe can differ.
+
+<a id="how-uncertain-is-the-difference"></a>
+
+## Uncertainty in the Sharpe comparison
+
+The daily rule led each benchmark by **0.122**. A paired bootstrap
+keeps all three portfolios on the same dates and resamples consecutive
+sessions together. Varying the typical length of those blocks changes
+the interval, but every interval includes zero.
+
+<figure class="intervals" aria-label="Difference in annualized Sharpe over cash, daily target minus either benchmark">
+  <figcaption>Paired 95% intervals for the difference in Sharpe</figcaption>
+  <dl>
+    <div>
+      <dt>5 sessions</dt>
+      <dd>−0.261 to +0.474</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:4.88%;--right:3.20%"></span></dd>
+    </div>
+    <div class="daily">
+      <dt>15 sessions</dt>
+      <dd>−0.240 to +0.478</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:7.52%;--right:2.71%"></span></dd>
+    </div>
+    <div>
+      <dt>60 sessions</dt>
+      <dd>−0.215 to +0.422</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:10.65%;--right:9.77%"></span></dd>
+    </div>
+  </dl>
+  <p>The vertical line marks zero. Each dot marks the same estimate, +0.122.
+  Row labels give the mean block length.</p>
+</figure>
+
+The 15-session setting matches the original selection test. The other
+rows change the mean block length and random stream. All three reuse the
+same history and assume that dependence between returns is stable over time.
+[Full interval plot (SVG)](assets/replay_intervals.svg).
+
+These intervals hold the trading rule fixed. A
+[separate comparison of four lookbacks](reproducibility.md#two-different-questions)
+tests mean daily return against the fixed mix. It gives `p = 0.4665`.
+Neither result establishes alpha.
+
+<a id="what-the-dates-mean"></a>
+
+## Source and timing
+
+The [generator](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_case.py)
+attributes the snapshot to the Kenneth R. French Data Library through
+an earlier WRDS workflow. It writes the same label for any input. The
+[verifier](https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_replay.py)
+can compare the input with the recorded fingerprint. A match leaves
+the publisher's identity and redistribution rights unresolved.
+
+The 3,960 observations run from 4 January 2010 through 30 September 2025.
+Data through 30 December 2016 set the fixed weight and supply the
+opening history for the daily rule. The comparison starts on 3 January
+2017 and covers 2,198 sessions in one continuous account.
+
+The model assumes the factor return is available after its dated close.
+The [one-session lag](leakage-safety.md) cannot establish when that version of the series
+was published or which price an investor could obtain. The
+[order simulator](architecture.md) plays no part in this comparison.

@@ -1,32 +1,36 @@
-# Microalpha
+# Microalpha research and software
 
-The [US market study](docs/market-case.md) compares three ways of
-taking market risk. The [reproduction guide](docs/reproducibility.md)
-distinguishes an arithmetic check, a replay of a complete report
-and a replay with the original input. A file hash alone cannot tell
-whether the financial calculations are correct.
+The [market study](docs/market-case.md) uses US factor returns to
+compare a daily volatility target with two simple portfolios. The
+[replay](docs/reproducibility.md) reconstructs the decisions behind
+the published figures. It can check some calculations from the report
+alone and others only with the earlier source history.
 
-## What the code does
+The [source installation](README.md#install-the-verifier) pins the
+verifier. It predates the later simulator changes described below.
 
-- The market generator and verifier use daily US factor returns. The
-  published comparison is historical. Costs and data availability
-  depend on assumptions.
-- The separate event simulator processes prices, orders and fills.
-  Its [rolling accounts](docs/architecture.md) start each test with
-  fresh cash. A linked return must exclude that funding change.
-- The stock research covered a separate validation period. The
-  [July 2026 record](docs/portfolio_evidence_2026-07-11.md) explains
-  why no candidate advanced to its confirmation period.
+## Event simulator
 
-Use the [source installation](README.md#install-the-verifier) to
-check the market study. For simulator changes use the corresponding
-source revision and run the applicable tests. Keep constructed test
-cases separate from market evidence.
+The simulator processes market events, places orders and records
+fills. In strict daily mode, a new decision cannot fill on the same
+date. The engine first accounts for orders that were already due.
+This ordering matters when the strategy makes another decision about
+a position it tried to sell.
 
-## Data and scope
+![Strict daily event order. The engine marks the portfolio and applies due fills before ranking securities and sizing orders for a later date.](docs/diagrams/architecture.svg)
 
-Keep licensed exports and credentials outside the repository. The
-code license does not grant permission to share data. See the
-[handling notes](docs/wrds.md) before using local records.
-This research software has no brokerage connection. A retrospective
-comparison cannot establish a live trading advantage.
+The [accounting rules](docs/architecture.md) explain how to link
+independently funded tests while excluding new deposits. The
+[runbook](docs/RUNBOOK.md) gives focused checks for a development
+checkout.
+
+## Stock research
+
+The [July 2026 validation record](docs/portfolio_evidence_2026-07-11.md)
+explains why no stock signal advanced to confirmation. The
+[historical momentum runs](docs/flagship_momentum_wrds.md) used
+different dates and comparison rules.
+
+The [research record](Plan.md) distinguishes these studies. Keep
+licensed exports and credentials outside the repository and check
+[data permissions](docs/wrds.md) before sharing results.

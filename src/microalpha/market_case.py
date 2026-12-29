@@ -56,7 +56,7 @@ def _load_factors(path: Path) -> pd.DataFrame:
     if frame["date"].duplicated().any():
         raise ValueError("factor input contains duplicate dates")
     frame = frame.sort_values("date").set_index("date")
-    if frame.empty or not np.isfinite(frame[["Mkt_RF", "RF"]]).all().all():
+    if frame.empty or not np.isfinite(frame[["Mkt_RF", "RF"]].to_numpy()).all():
         raise ValueError("factor input is empty or contains non-finite returns")
     if float(frame["Mkt_RF"].abs().max()) > 0.25:
         raise ValueError("Mkt_RF must be expressed as decimal daily returns")

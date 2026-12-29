@@ -1,51 +1,72 @@
-# What the evidence covers
+# Evidence and limitations<span id="what-the-evidence-covers"></span>
 
-The study recorded a smaller worst loss and a lower annual return
-than holding the market. Against a fixed allocation it recorded a
-smaller worst loss and a higher annual return. The uncertainty in
-the Sharpe comparison leaves both signs plausible.
+The daily rule had a smaller worst drawdown than both benchmarks.
+It earned more than a fixed mix of stocks and cash and less than the
+US market. Whether an investor could have earned those returns depends on
+when the data arrived and how the trades could have been executed.
 
-## Would the trades have been possible?
+<a id="would-the-trades-have-been-possible"></a>
 
-The simulation treats each factor return as available after its
-dated close. A decision takes effect one observation later. That
-protects the calculation against using the same day's return to set
-its own weight. Historical dates alone cannot establish when an
-investor could have obtained that vintage or executed a trade.
+## Information and execution
 
-The target can borrow at the daily risk-free rate. Its costs depend
-on assumed volume, portfolio size and changes in weights. Both
-benchmarks trade for free. Actual financing, spreads, impact and
-trading between closes could change the comparison. No trades on
-a venue, order capacity or stock-level membership histories were
-measured here.
+The model treats a factor return as known after its dated close.
+It applies the new weight to the following session. That order of
+operations keeps a return from setting its own weight. It cannot
+tell us when an investor first saw this version of the data or
+whether an order placed then could earn the full next return.
 
-## What does the verifier establish?
+The daily rule can borrow at the risk-free rate. Its costs depend on
+assumed trading volume, portfolio size and changes in target weights.
+The benchmarks trade for free. Actual financing costs, price moves
+and fills could change the comparison. The study measures neither
+venue capacity nor the tradability of individual stocks.
 
-| Available material | Check | Remaining question |
-| --- | --- | --- |
-| Files and receipt | The named files match the recorded hashes. | Who issued the receipt? |
-| Complete market report | Recorded weights, costs, summaries and dates reconcile within printed precision. | What history determined the opening position? |
-| Matching original input | Calibration, earlier windows and all four candidate scores can be checked. | Was that source vintage available on each date? |
-| Input and proposed seed | The ordered selection draws and historical interval endpoints can be compared. | Which seed did the original run use? |
+<a id="is-this-new-evidence-about-a-strategy"></a>
 
-A passing check does not authenticate the publisher or review the
-language and figures in a report. Read the omitted checks in the
-[replay output](api.md#interpreting-a-pass).
+## Reuse of the same history
 
-## Is this new evidence about a strategy?
+The cash comparison uses the same January 2017 to September 2025
+history as the original study. Subtracting cash changes the meaning
+of the ratio without adding any observations.
 
-The analysis reuses the same January 2017 to September 2025 history.
-The four-lookback comparison asks about mean return. The paired
-intervals describe Sharpe over cash with the rule held fixed. A new
-definition of Sharpe can change the interpretation of old results
-without adding any observations.
+The [paired intervals](market-case.md#how-uncertain-is-the-difference)
+measure Sharpe uncertainty for a fixed rule. The
+[four-rule test](reproducibility.md#two-different-questions) compares
+average daily return. Both rely on the historical dependence between
+observations being a useful guide to uncertainty.
 
-The separate stock-selection study reports evaluating candidates
-on 2017–22 data and leaving 2023–25 sealed. That boundary belongs
-to the stock study alone. The market comparison uses dates through
-September 2025 and makes no claim to a fresh holdout.
+The [separate stock study](flagship_momentum_wrds.md) evaluated
+candidates on 2017–22 data and reports leaving 2023–25 sealed.
+That boundary belongs to the stock study alone. The market comparison
+uses dates through September 2025.
 
-Codex implemented the replay, checked the estimates against the
-original definitions and prepared these guides. The checks establish
-agreement between implementations on the recorded history.
+<a id="what-does-the-verifier-establish"></a>
+
+## Scope of verification
+
+- **Receipt.** The listed files match the recorded hashes. Someone
+  can change a file and replace its hash. The receipt alone cannot
+  authenticate the publisher.
+- **Complete report.** The verifier checks dates, costs, weights
+  and summaries within the precision of the stored numbers. Earlier
+  observations are still needed to reconstruct the opening position.
+- **Matching input.** The replay can check the calibration and every
+  candidate score. A fingerprint cannot establish when the series
+  became available or who may redistribute it.
+- **Input and proposed seed.** Matching the ordered draws and interval
+  endpoints shows that the chosen seed reproduces the results.
+  The original receipt left the seed out.
+
+The verifier does not inspect the report's prose or graphics.
+[Read the scope fields](api.md#interpreting-a-pass) with the result.
+
+## Sources and contributions
+
+The July 2026 report identifies the Kenneth R. French Data Library as
+the source of the daily US market and risk-free returns via an earlier
+WRDS workflow. Its source labels are fixed in the generator.
+[Data permissions](wrds.md) remain separate from the code license.
+
+Codex implemented and tested the market replay and the simulator
+repairs, checked the estimates against the original definitions and
+prepared this guide.

@@ -1,22 +1,24 @@
-# Which date governed the decision?
+# Decision dates and data availability<span id="which-date-governed-the-decision"></span>
 
-An observation date identifies a period. A release date identifies
-when the strategy could have learned the value. A fill date says
-when the portfolio changed. Keep all three when evaluating a rule.
+The first return in the [market study](market-case.md#what-the-dates-mean)
+is dated **3 January 2017**. Its stock weight comes from the close on
+**30 December 2016**, the preceding session. Looking up the previous
+calendar day would miss that decision. Using the 3 January return to
+set its own weight would let the rule see the result in advance.
 
-For the [US market study](market-case.md#what-the-dates-mean), the
-model assigns information to the close and applies the weight one
-observation later. This assumes timely access to the factor. A
-subsequent correction to a past return can change an earlier weight
-in the reconstructed history.
+The model assumes the 30 December factor return was available after
+that close. A later correction to a December value could also change
+the January position in a reconstruction. Testing what an investor
+knew requires the original release times and values.
 
-In the [daily simulator](architecture.md#trace-one-decision), compare
-the membership snapshot and last price used to rank securities with
-the decision timestamp. Check the age of the snapshot even when its
-date precedes the decision. A planned fill must match its symbol and
-scheduled event. A schedule based on future event times can fail
-during a halt or after a delisting.
+## Stock selection and fills
 
-Earlier reports can overlap test dates or join balances across
-accounts. Removing a duplicate date alone cannot fix a cash reset.
-[Rebuild returns within each account](architecture.md#link-returns-across-accounts).
+For a [simulated order](architecture.md#trace-one-decision), compare
+the membership snapshot and last ranking price with the time of the
+decision. A list published later can reveal which companies survived.
+A list available earlier can still be stale.
+
+A scheduled fill requires a matching symbol and event time. Check
+cancellations and missing events after halts and delistings.
+If a report joins separate tests, [check the account boundaries](rolling-accounts.md).
+Removing a duplicate date alone cannot fix a cash reset.

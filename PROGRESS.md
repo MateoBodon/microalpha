@@ -1,5 +1,14 @@
 # Progress Log
 
+## 2026-12-29
+
+[Ticket 103](docs/agent_runs/20261229_101100_ticket-103_market-study/RESULTS.md) updates the market
+study and simulator guide. Readers can compare trading costs and
+the uncertainty in Sharpe without access to daily records.
+The release check for NumPy 2.6 also prompted a change to input
+validation. The loader checks both return columns as one array.
+The calculations and recorded results are unchanged.
+
 ## 2026-12-28
 
 [Market comparison](docs/agent_runs/20261228_111206_ticket-102_market-comparison/RESULTS.md)

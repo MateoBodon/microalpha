@@ -1,6 +1,6 @@
 site_name: Microalpha
 site_url: https://mateobodon.github.io/microalpha/
-site_description: What volatility targeting changed in a retrospective US market comparison, January 2017 to September 2025.
+site_description: A daily volatility target compared with a fixed mix of US stocks and cash, January 2017 to September 2025.
 theme:
   name: material
   font: false
@@ -48,12 +48,14 @@ not_in_nav: |
   /flagship_momentum_wrds.md
 nav:
   - US market study: index.md
-  - Risk and return: market-case.md
-  - Reproduce the comparison: reproducibility.md
-  - Python reference: api.md
-  - Simulation accounts: architecture.md
-  - What the evidence covers: limitations.md
+  - Risk, costs and return: market-case.md
+  - Replay the study: reproducibility.md
+  - Python examples: api.md
+  - Account returns: architecture.md
+  - Sources and limits: limitations.md
 extra:
+  generator: false
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/MateoBodon/microalpha
+      name: Microalpha source on GitHub

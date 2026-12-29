@@ -1,23 +1,23 @@
-# Local data and membership dates
+# Licensed data and historical membership<span id="local-data-and-membership-dates"></span>
 
-Keep licensed exports, credentials and derived files that can reveal
-source observations outside the repository and documentation build.
-Access to one copy does not authorize redistribution. Check the terms
-for the intended use and the output as well as the input.
+Access to a dataset and permission to redistribute it are separate
+questions. Keep exports, credentials and any files that reveal source
+observations outside the repository and documentation build. Check
+the provider's terms for both the intended use and the proposed output.
 
 ## Reconstruct the universe on each decision date
 
-The earlier suggestion to select names using membership at the **end**
-of a test window can introduce survivorship bias. It can drop a security
-that disappeared during the test or include one that entered later.
+Selecting stocks using membership at the **end** of a test window
+can drop a company that disappeared during the test. It can also add
+a company before the date it actually joined.
 
-Use stable identifiers and the effective membership intervals known
-at each decision. Preserve the vintage and release time for sector
-changes, corporate actions and other revisions. Explicitly account for
-delistings, cash distributions and missing observations. Do not assume
-a missing quote was a flat, executable price.
+Use stable identifiers and the membership intervals known on each
+decision date. Preserve the release time and original version of sector
+classifications, corporate actions and subsequent corrections. Account
+for delistings, cash distributions and missing observations. An absent
+quote gives no evidence that the last price was still executable.
 
-A configuration can request a longer period than a completed run
-covers. Check the actual first and last observations, then separate
-training, validation and confirmation periods. The stock-level work
-has a different universe and clock from the [daily market comparison](market-case.md).
+Check the first and last observations in the [completed stock study](flagship_momentum_wrds.md)
+before interpreting a configured date range. Keep training, validation
+and confirmation dates separate. The [US market study](market-case.md#what-the-dates-mean)
+uses a different series and calendar.

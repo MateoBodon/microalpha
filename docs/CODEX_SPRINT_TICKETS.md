@@ -833,3 +833,11 @@ Keep the market and fixed mix visible beside the daily rule. Retain all
 12 figures, the cost assumptions, the paired uncertainty and the
 separate test of four lookbacks. Check the arithmetic and narrowest
 layout against the [reading record](agent_runs/20261228_111206_ticket-102_market-comparison/TESTS.md).
+
+## ticket-103 — Market study and replay guide
+
+Compare the daily rule with both benchmarks and show how modeled
+costs change its return. Keep the Sharpe intervals separate from
+the four-rule selection test. Preserve the source definitions, cost
+assumptions and earlier guide addresses. Check the public guide on
+small and large screens. [Verification record](agent_runs/20261229_101100_ticket-103_market-study/TESTS.md).
