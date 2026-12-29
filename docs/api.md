@@ -1,14 +1,17 @@
-# Read a market replay in Python
+# Market replay in Python<span id="read-a-market-replay-in-python"></span>
 
-Use the [pinned verifier](index.md#install-the-verifier) with local files
-you have permission to process. The examples print aggregate results.
-Keep the source and generated files private.
+Use `verify_artifact_dir` when you need to compare individual fields or
+check several reports. Pass `require_market=True` so a directory of
+files with matching hashes cannot pass in place of a market report.
+
+These examples use the [pinned verifier](index.md#install-the-verifier).
+Keep all reports and source files on private storage and use only
+copies you have permission to process.
 
 ## With the original report
 
-Set `REPORT_DIR` to the folder holding the complete historical report.
-The function checks its receipt before reconstructing the decisions and
-accounting. A generic file receipt cannot pass with `require_market=True`.
+Set `REPORT_DIR` to the directory that contains `receipt.json`.
+The replay checks the receipt before reconstructing decisions and costs.
 
 ```python
 import os
@@ -22,16 +25,26 @@ print(replay["selection"]["possible_exceedances"])
 print(replay["skipped_checks"], replay["outside_scope"])
 ```
 
-For the historical report, expect `market_replay`, then `2198 2178` and
-`[932, 932]`. The two count bounds agree at the available precision.
-Check the last line for claims that need the original input.
+For the July 2026 report, the first three lines should read
+
+```text
+market_replay
+2198 2178
+[932, 932]
+```
+
+The last pair gives the smallest and largest numbers of bootstrap
+scores that could have met or exceeded the observed score. Here
+the bounds agree. The report still lacks the history for the
+[first 20 decisions](reproducibility.md#with-the-original-report).
+Read the final line to see which checks need additional evidence.
 
 ## With the original input alone
 
-The original generator gives its files fixed source labels. Use the exact
-snapshot associated with the study. Passing different bytes would give
-those labels the wrong meaning. Set `INPUT_CSV` to an authorized local
-copy and allow the program to create temporary files on a private drive.
+The generator assigns the study's source label to any input. Check
+the fingerprint **before** creating a report. Set `INPUT_CSV` to the
+original snapshot and choose a private temporary directory for your
+environment.
 
 ```python
 import hashlib
@@ -59,24 +72,34 @@ with TemporaryDirectory() as folder:
     print(replay["skipped_checks"], replay["outside_scope"])
 ```
 
-`_REFERENCE` is the input fingerprint in this specific revision.
-The temporary directory is removed on normal exit. The rebuilt report
-should support all 2,198 decisions. Compare `strategy_net`, `market`
-and `static_risk_matched` with the [Sharpe row](market-case.md).
-The expected rounded ratios are 0.8275, 0.7058 and 0.7058.
+`_REFERENCE` is the expected fingerprint in this revision. The
+temporary directory is removed on normal exit. A matching input
+supplies all 2,198 decision windows.
 
-`ordered_maxima_matched` should be 1,999 and `exceedances_before_rounding`
-should be 932. These checks use a report you just generated. To compare
-against the archived file itself, [supply both inputs](reproducibility.md#with-the-report-and-its-matching-input).
+Compare the fields in `excess_sharpe` with the
+[market study](market-case.md). The expected values, rounded to four
+places, are 0.8275 for `strategy_net` and 0.7058 for both `market`
+and `static_risk_matched`.
+
+In `resampling`, expect `ordered_maxima_matched` to equal 1,999 and
+`exceedances_before_rounding` to equal 932. This checks the report
+you just generated. To check the archived report itself,
+[supply the report and its input](reproducibility.md#with-the-report-and-its-matching-input).
 
 ## Interpreting a pass
 
-`declared_reference_digest` compares the declaration in a report with the
-known fingerprint. `source_replayed` tells you whether the verifier also
-read and checked the source bytes. A report can make the first statement
-without supplying the file.
+`declared_reference_digest` tells you whether the report names the
+study's fingerprint. `source_replayed` tells you whether the verifier
+also read the file and checked the source calculations. A report can
+name a fingerprint even if you never supply the input.
 
-`resample_seed` requires `input_path`. Omitting the seed skips regeneration
-of the four-lookback test and the two legacy intervals. The replay still
-computes the paired cash-adjusted intervals from the daily observations.
-Read the [evidence limits](limitations.md) before interpreting any result.
+Provide `input_path` whenever you set `resample_seed`. Without a seed
+the verifier skips regeneration of the selection draws and the two
+original intervals. It still calculates the paired Sharpe intervals
+from the recorded daily returns.
+
+A missing receipt, changed hash or inconsistent calculation raises
+`ValueError`. Check the directory, the input vintage and the first
+reported discrepancy before changing anything. The
+[limits of the replay](limitations.md) explain why matching file
+hashes alone would miss a financial error.

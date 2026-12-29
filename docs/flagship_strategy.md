@@ -1,12 +1,12 @@
-# Historical sample strategy
+# Sample stock strategy
 
-The sample configuration uses invented securities to exercise the
-simulator. It provides no evidence about returns on a real universe.
+The sample configuration exercises order handling with invented
+securities. Its account balances are test fixtures. The
+[historical stock study](flagship_momentum_wrds.md) used a different
+universe and calendar.
 
-Before interpreting a run, identify when each membership list became
-available, verify the price history available to train each rule and
-[account for fresh funding](architecture.md#link-returns-across-accounts).
-Earlier sample summaries can fail those checks.
-
-The [US market comparison](market-case.md) uses daily factor returns
-and a separate implementation.
+Before using an old simulator report to check the software, verify
+the [membership and ranking dates](leakage-safety.md). Then check
+how the report [links independently funded accounts](architecture.md#link-returns-across-accounts).
+Older outputs can join balances across a cash reset and count the
+new funding as a gain.

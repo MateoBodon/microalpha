@@ -1,40 +1,41 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and the project adheres to [Semantic Versioning](https://semver.org).
-
 ## [Unreleased]
 
-- Kept the fixed portfolio visible next to the market and daily rule on
-  narrow screens. The [comparison](README.md) uses the same reported values.
-- Fixed overlapping test dates and reset gains in rolling accounts.
-  The bundled example now has seven complete tests through September
-  2021. Preserve the earlier reports as historical records.
-- Added a strict daily panel with prior membership, warmup history,
-  decision timestamps, execution after the decision and joint position
-  limits. Added checks for capital, financing, turnover and solvency.
-- Documented [how to link independent accounts](docs/rolling-accounts.md).
-  Training draws stay separate from test returns.
-- Moved the sample Make outputs to `artifacts/_local`. Each report now
-  defaults to its run directory. The new single-account summary distinguishes
-  resampled Sharpe ratios, the cost of a fill and the cost of holding a short.
-- The strict daily report compares cash and a passive index on the
-  account calendar. Cost scenarios use the same ratio conventions as
-  the account. Rebuild the sample to save its companion control file.
-  Earlier summaries remain available at their original paths.
+### Market study
 
-- Added `microalpha replay-test` and independent market ledger verification,
-  including optional calibration replay from a trusted CSV with `verify --input`.
-- Distinguished v0.3 total-return ratios from daily cash-relative Sharpe.
-  Reported paired uncertainty and retained the original market-case receipt.
-- Checked all five path summaries, annual folds and cost assumptions. Enforced
-  p = 1 at an exact zero threshold and distinguished a rounded zero.
-  Used the source to check signs at the floor and identify the winner before rounding.
-- Added `verify --require-market` and optional `--input` with `--resample-seed`.
-- Updated the [market comparison](docs/market-case.md) and limited the
-  documentation build to named guides, the stylesheet and an interval
-  chart. Removed generated demonstrations from the guide.
-- Updated the source installation and API examples. Flagged date overlap,
-  balance resets and signal timing in the historical rolling examples.
+- Compare the daily volatility target with a fixed mix and the US
+  market on one scale. The [study](docs/index.md) now shows annual
+  return before costs, after costs and at five times the modeled
+  charges. Ticket 103 keeps the historical inputs and results intact.
+- The [guide](docs/market-case.md) distinguishes the original
+  total-return ratios from Sharpe over cash. It shows the paired
+  intervals separately from the test of four lookbacks. The
+  documentation build admits only the reader pages, stylesheet
+  and interval plot.
+- Use `verify --require-market` to check the report's daily accounting,
+  five return series, annual summaries and cost assumptions. Adding
+  `--input` checks the calibration history. With `--resample-seed`,
+  the replay compares the historical draws under the supplied seed.
+- An exact zero threshold gives a selection p-value of one. The
+  verifier distinguishes a printed zero that might hide a small
+  positive score. With the source it checks signs and the winner
+  before rounding. `microalpha replay-test` exercises the checks.
+
+### Event simulator
+
+- Fixed overlapping test dates and excluded deposits from
+  [linked returns](docs/rolling-accounts.md). Training draws remain
+  with each window.
+- Added strict daily decisions with membership and price history,
+  execution after the decision and joint limits when sizing orders.
+  The checks cover capital, financing, turnover and solvency.
+- Sample Make targets now write to `artifacts/_local`. Reports default
+  to the run directory. The single-account summary separates the
+  costs of fills and borrowing.
+- The strict daily report compares cash and a passive index on the
+  account calendar. Rebuild the sample for the companion control
+  file. Cost scenarios use the same ratio conventions as the account.
 
 ## [0.3.0] - 2026-07-15
 

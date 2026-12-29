@@ -1,0 +1,116 @@
+{
+  "run_name": "20261229_101100_ticket-103_market-study",
+  "ticket_id": "ticket-103",
+  "git_sha_before": "35f1edc99cec34e504f743e4b66681211a7e91cb",
+  "git_sha_after": "HEAD",
+  "branch": "feat/ticket-103-market-study",
+  "branch_name": "feat/ticket-103-market-study",
+  "timestamp_local": "2026-12-29T05:11:00-05:00",
+  "started_at_utc": "2026-12-29T10:11:00Z",
+  "finished_at_utc": "2026-12-29T10:35:23Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Codex documentation work on the listed base. Run name uses UTC. HEAD tags the revision carrying this record, following the documentation convention."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "published-study-summaries-and-regression-fixtures",
+    "wrds_data_root": "",
+    "license_notes": "No new source retrieval or historical market run. Published aggregate results and local software tests only."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [],
+    "reports": [
+      "PROJECT.md",
+      "Plan.md",
+      "README.md",
+      "docs/NOW.md",
+      "docs/PORTFOLIO_IMPACT_BRIEF.md",
+      "docs/RUNBOOK.md",
+      "docs/RUN_REGISTRY.md",
+      "docs/TICKETS.md",
+      "docs/api.md",
+      "docs/architecture.md",
+      "docs/assets/reading.css",
+      "docs/audit-lab.md",
+      "docs/benchmarks.md",
+      "docs/data_sp500.md",
+      "docs/diagrams/architecture.svg",
+      "docs/examples.md",
+      "docs/factors.md",
+      "docs/flagship_momentum_wrds.md",
+      "docs/flagship_strategy.md",
+      "docs/index.md",
+      "docs/leakage-safety.md",
+      "docs/limitations.md",
+      "docs/market-case.md",
+      "docs/portfolio/SHOWCASE_HUB.md",
+      "docs/portfolio/SHOWCASE_SCORECARD.md",
+      "docs/reproducibility.md",
+      "docs/results_wrds.md",
+      "docs/results_wrds_resume.md",
+      "docs/results_wrds_smoke.md",
+      "docs/rolling-accounts.md",
+      "docs/wrds.md",
+      "mkdocs.yml"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  },
+  "host_env_notes": "Codex documentation work on the listed base. Run name uses UTC. HEAD tags the revision carrying this record, following the documentation convention.",
+  "dataset_id": "published-study-summaries-and-regression-fixtures",
+  "config_paths": [
+    "mkdocs.yml"
+  ],
+  "config_sha256": {
+    "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+  },
+  "artifact_paths": [],
+  "report_paths": [
+    "PROJECT.md",
+    "Plan.md",
+    "README.md",
+    "docs/NOW.md",
+    "docs/PORTFOLIO_IMPACT_BRIEF.md",
+    "docs/RUNBOOK.md",
+    "docs/RUN_REGISTRY.md",
+    "docs/TICKETS.md",
+    "docs/api.md",
+    "docs/architecture.md",
+    "docs/assets/reading.css",
+    "docs/audit-lab.md",
+    "docs/benchmarks.md",
+    "docs/data_sp500.md",
+    "docs/diagrams/architecture.svg",
+    "docs/examples.md",
+    "docs/factors.md",
+    "docs/flagship_momentum_wrds.md",
+    "docs/flagship_strategy.md",
+    "docs/index.md",
+    "docs/leakage-safety.md",
+    "docs/limitations.md",
+    "docs/market-case.md",
+    "docs/portfolio/SHOWCASE_HUB.md",
+    "docs/portfolio/SHOWCASE_SCORECARD.md",
+    "docs/reproducibility.md",
+    "docs/results_wrds.md",
+    "docs/results_wrds_resume.md",
+    "docs/results_wrds_smoke.md",
+    "docs/rolling-accounts.md",
+    "docs/wrds.md",
+    "mkdocs.yml"
+  ],
+  "web_sources": []
+}

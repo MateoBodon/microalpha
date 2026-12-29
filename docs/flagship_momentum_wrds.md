@@ -1,17 +1,23 @@
-# Historical stock momentum specification
+# Stock selection by sector momentum<span id="historical-stock-momentum-specification"></span>
 
-The earlier stock strategy ranked securities by momentum within
-sectors. It varied the lookback, skipped months, portfolio breadth
-and weighting rule in training. That design concerns security
-selection. The [market study](market-case.md) varies total exposure
-to a single market factor.
+The historical stock strategy ranked securities by momentum within
+sectors. Training varied the lookback, the number of months skipped,
+the share of names selected and the weighting rule. The
+[market comparison](market-case.md) instead changes total exposure
+to one market factor.
 
-The old configuration requested 2005–24 data. Its dated four-window
-report covers January 2013 through November 2017. A configured span
-does not establish observation coverage. Treat the earlier comparison
-among candidates separately from a test against an investable benchmark.
+## Dates in the research record
 
-Before using those records, check [membership dates and data rights](wrds.md),
-the units used by the window scheduler and how each independent
-account was funded. The separate 2017–22 validation study reports leaving its
-confirmation period sealed.
+The old configuration requested 2005–24 data. The January 2026 report
+covered four windows from January 2013 through November 2017. Its
+comparison ranked candidates against each other. That ranking cannot
+show that a candidate beat an investable benchmark.
+
+The July 2026 validation study used 2017–22 to evaluate stock signals.
+No candidate cleared the stated criteria for advancing to confirmation.
+That study reports leaving 2023–25 sealed.
+
+Before using a historical result, check the
+[membership and release dates](wrds.md), the calendar units used to
+construct each window and the [opening cash in each test](rolling-accounts.md).
+A requested date range alone cannot establish the coverage of a run.
