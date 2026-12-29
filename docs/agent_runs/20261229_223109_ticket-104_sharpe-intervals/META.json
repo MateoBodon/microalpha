@@ -1,0 +1,64 @@
+{
+  "run_name": "20261229_223109_ticket-104_sharpe-intervals",
+  "ticket_id": "ticket-104",
+  "git_sha_before": "43c5fda8b830e254945a49a00551a5a74b7334dd",
+  "git_sha_after": "HEAD",
+  "branch": "feat/ticket-104-sharpe-intervals",
+  "branch_name": "feat/ticket-104-sharpe-intervals",
+  "timestamp_local": "2026-12-29T17:31:09-05:00",
+  "started_at_utc": "2026-12-29T22:31:09Z",
+  "finished_at_utc": "2026-12-29T22:51:23Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Codex revised the interval labels, chart description and plot checks. The run name uses UTC. HEAD identifies the revision carrying this record."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "saved-market-replay-summaries",
+    "wrds_data_root": "",
+    "license_notes": "Aggregate verification reports only. No daily data or new source retrieval."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [
+      "docs/assets"
+    ],
+    "reports": [
+      "docs/market-case.md",
+      "docs/assets/reading.css",
+      "docs/assets/replay_intervals.svg",
+      "scripts/plot_market_replay.py"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  },
+  "host_env_notes": "Codex revised the interval labels, chart description and plot checks. The run name uses UTC. HEAD identifies the revision carrying this record.",
+  "dataset_id": "saved-market-replay-summaries",
+  "config_paths": [
+    "mkdocs.yml"
+  ],
+  "config_sha256": {
+    "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+  },
+  "artifact_paths": [
+    "docs/assets"
+  ],
+  "report_paths": [
+    "docs/market-case.md",
+    "docs/assets/reading.css",
+    "docs/assets/replay_intervals.svg",
+    "scripts/plot_market_replay.py"
+  ],
+  "web_sources": []
+}
