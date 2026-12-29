@@ -41,3 +41,16 @@ SKIPPED: Full repository suite, fresh network installation and daily
 source replay. The study inputs, calculations and program code did not
 change. The examples that need historical inputs were checked against
 the code and saved results.
+
+## Input validation
+
+Python 3.12, mypy 2.5.0 and NumPy 2.6.0 reproduced the error on the
+previous loader and accepted the revised loader. The documentation
+and replay tests passed again. Nine further checks cover missing
+and infinite values in each series and the date order of valid rows.
+Black and Ruff accepted the changed Python files.
+
+Using the same deterministic fixture with the old and new loader
+gave identical bytes for all nine generated report files. The
+receipt differed only in the hash of `market_case.py`. Hosted CI
+separately checks the historical report against the tracked files.

@@ -7,12 +7,12 @@
   "branch_name": "feat/ticket-103-market-study",
   "timestamp_local": "2026-12-29T05:11:00-05:00",
   "started_at_utc": "2026-12-29T10:11:00Z",
-  "finished_at_utc": "2026-12-29T10:35:23Z",
+  "finished_at_utc": "2026-12-29T11:00:46Z",
   "env": {
     "os": "macOS",
     "python": "3.12.2",
     "pip_freeze_hash": null,
-    "notes": "Codex documentation work on the listed base. Run name uses UTC. HEAD tags the revision carrying this record, following the documentation convention."
+    "notes": "Codex prepared the guides and corrected the NumPy 2.6 type error found by CI. The run name uses UTC. HEAD identifies the revision carrying this record."
   },
   "data": {
     "mode": "sample",
@@ -29,7 +29,9 @@
     }
   },
   "artifacts": {
-    "artifact_dirs": [],
+    "artifact_dirs": [
+      "docs/assets/market_case"
+    ],
     "reports": [
       "PROJECT.md",
       "Plan.md",
@@ -69,7 +71,7 @@
     "enabled": false,
     "sources": []
   },
-  "host_env_notes": "Codex documentation work on the listed base. Run name uses UTC. HEAD tags the revision carrying this record, following the documentation convention.",
+  "host_env_notes": "Codex prepared the guides and corrected the NumPy 2.6 type error found by CI. The run name uses UTC. HEAD identifies the revision carrying this record.",
   "dataset_id": "published-study-summaries-and-regression-fixtures",
   "config_paths": [
     "mkdocs.yml"
@@ -77,7 +79,9 @@
   "config_sha256": {
     "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
   },
-  "artifact_paths": [],
+  "artifact_paths": [
+    "docs/assets/market_case"
+  ],
   "report_paths": [
     "PROJECT.md",
     "Plan.md",

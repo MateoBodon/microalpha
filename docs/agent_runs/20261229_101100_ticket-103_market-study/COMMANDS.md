@@ -23,3 +23,17 @@ guide without that guard. The [checks](TESTS.md) also covered the
 verifier revision pinned in the guide, the two arithmetic examples,
 the interval plot and the rendered pages. No web search or provider
 request was needed for the calculations.
+
+## Checking the loader with NumPy 2.6
+
+```bash
+mypy --follow-imports=skip src/microalpha/{audit_lab,market_case,artifact_verify,multiple_testing,engine,execution,reporting/factors}.py
+pytest -q tests/test_factor_input.py
+black --check src/microalpha/market_case.py tests/test_factor_input.py
+ruff check src/microalpha/market_case.py tests/test_factor_input.py
+```
+
+The comparison ran `run_market_case` with the same input from
+`replay_challenge.synthetic_factors` in each revision. Compare
+each artifact byte for byte, then inspect the generator hashes
+in the two receipts.
