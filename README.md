@@ -100,10 +100,14 @@ For stock simulations, repeat the installation in a fresh directory.
 Replace the checkout line with `git checkout --detach origin/main`.
 Record the revision with `git rev-parse HEAD`.
 
-The verifier revision above predates two corrections to the simulator.
-An out-of-order CSV could let a strategy [see a future price](docs/leakage-safety.md#prices-in-file-order)
-even while its clock moved forward. A new deposit between tests could
-also [look like a trading gain](docs/architecture.md#link-returns-across-accounts).
+Use the current simulator for orders that span several quotes. The
+old version could buy more shares today if a stock stopped trading
+tomorrow. The engine now [sets each quantity when the order arrives](docs/leakage-safety.md#missing-quotes)
+and records any shares left unfilled at the end of the test.
+
+Two other checks matter when reading old results. An out-of-order
+CSV could let a strategy [see a future price](docs/leakage-safety.md#prices-in-file-order).
+A new deposit between tests could [look like a trading gain](docs/architecture.md#link-returns-across-accounts).
 
 Exclude `artifacts/sample_flagship`, `artifacts/sample_wfv` and
 `artifacts/sample_wfv_holdout` from performance comparisons. Those

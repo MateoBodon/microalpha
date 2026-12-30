@@ -12,6 +12,8 @@ class MarketEvent:
     symbol: str
     price: float
     volume: float
+    # A carried mark can value an existing holding but cannot trigger a fill.
+    observed: bool = True
 
 
 @dataclass(frozen=True)

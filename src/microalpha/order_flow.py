@@ -46,6 +46,10 @@ def _new_entry(key: str) -> Dict[str, Any]:
         "orders_dropped_reason_counts": {},
         "orders_clipped_reason_counts": {},
         "orders_accepted_count": 0,
+        "quote_orders": 0,
+        "quote_accepted_qty": 0,
+        "quote_filled_qty": 0,
+        "quote_unfilled_qty_by_reason": {},
         "orders_rejected_count": 0,
         "orders_rejected_reason_counts": {},
         "fills_count": 0,
@@ -192,7 +196,24 @@ class OrderFlowDiagnostics:
     def record_broker_accept(self, order: OrderEvent) -> None:
         key = self._resolve_key(order=order)
         entry = self._entry_for_key(key)
+        self._order_keys[id(order)] = key
         entry["orders_accepted_count"] = int(entry["orders_accepted_count"]) + 1
+
+    def record_quote_order(self, order: OrderEvent) -> None:
+        """Limit share reconciliation to the event-driven quote queue."""
+        entry = self._entry_for_key(self._resolve_key(order=order))
+        entry["quote_orders"] += 1
+        entry["quote_accepted_qty"] += int(order.qty)
+
+    def record_quote_fill(self, order: OrderEvent, qty: int) -> None:
+        entry = self._entry_for_key(self._resolve_key(order=order))
+        entry["quote_filled_qty"] += abs(int(qty))
+
+    def record_quote_unfilled(self, order: OrderEvent, qty: int, reason: str) -> None:
+        """Record shares on an accepted order, separately from rejected orders."""
+        entry = self._entry_for_key(self._resolve_key(order=order))
+        buckets = entry["quote_unfilled_qty_by_reason"]
+        buckets[reason] = buckets.get(reason, 0) + qty
 
     def record_broker_reject(self, order: OrderEvent, reason: str | None) -> None:
         key = self._resolve_key(order=order)
@@ -264,6 +285,12 @@ class OrderFlowDiagnostics:
             "rebalance_count": int(len(entries)),
             "orders_created": int(
                 sum(int(e.get("orders_created_count", 0) or 0) for e in entries)
+            ),
+            "quote_orders": sum(int(e["quote_orders"]) for e in entries),
+            "quote_accepted_qty": sum(int(e["quote_accepted_qty"]) for e in entries),
+            "quote_filled_qty": sum(int(e["quote_filled_qty"]) for e in entries),
+            "quote_unfilled_qty_by_reason": self._aggregate_reason_counts(
+                "quote_unfilled_qty_by_reason"
             ),
             "orders_accepted": int(
                 sum(int(e.get("orders_accepted_count", 0) or 0) for e in entries)

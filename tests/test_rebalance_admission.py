@@ -154,11 +154,14 @@ def test_retry_remaining_inventory_after_a_partial_exit():
     ]
 
 
-def test_no_fresh_decision_while_slices_are_pending():
+@pytest.mark.parametrize("end", ["2020-02-04", "2020-02-07"])
+def test_no_fresh_decision_while_slices_are_pending(end):
+    # The February 4 decision collides with the second pending slice
+    # even if our input ends on February 4.
     with pytest.raises(ValueError, match="pending"):
         run(
             "AB",
-            end=pd.Timestamp("2020-02-07"),
+            end=pd.Timestamp(end),
             sizing=False,
             snapshot=[("2020-01-31", "A", 1000), ("2020-02-03", "B", 1000)],
             frequency="D",

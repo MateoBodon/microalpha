@@ -1,0 +1,90 @@
+{
+  "run_name": "20261230_165802_ticket-106_pending-slices",
+  "ticket_id": "ticket-106",
+  "git_sha_before": "923672062a1449af9621d112bd3c346259fc940d",
+  "git_sha_after": "923672062a1449af9621d112bd3c346259fc940d",
+  "branch": "feat/ticket-106-pending-slices",
+  "branch_name": "feat/ticket-106-pending-slices",
+  "timestamp_local": "2026-12-30T11:58:02-05:00",
+  "started_at_utc": "2026-12-30T16:58:02Z",
+  "finished_at_utc": "2026-12-30T17:24:08Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Codex implemented the quote queue, tested it and wrote the guide. Both Git fields record the checkout during local testing, before commit. The working files are identified by test_file_sha256. Only regression inputs were used to test the change."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "quote-timing-regression",
+    "wrds_data_root": "",
+    "license_notes": "No licensed input loaded or committed."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [],
+    "reports": [
+      "docs/architecture.md",
+      "docs/flagship_momentum_wrds.md",
+      "docs/leakage-safety.md",
+      "src/microalpha/broker.py",
+      "src/microalpha/data.py",
+      "src/microalpha/engine.py",
+      "src/microalpha/events.py",
+      "src/microalpha/execution.py",
+      "src/microalpha/order_flow.py",
+      "tests/test_quote_slices.py",
+      "tests/test_rebalance_admission.py",
+      "tests/test_trades_jsonl.py"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  },
+  "host_env_notes": "Codex implemented the quote queue, tested it and wrote the guide. Both Git fields record the checkout during local testing, before commit. The working files are identified by test_file_sha256. Only regression inputs were used to test the change.",
+  "dataset_id": "quote-timing-regression",
+  "config_paths": [
+    "mkdocs.yml"
+  ],
+  "config_sha256": {
+    "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+  },
+  "artifact_paths": [],
+  "report_paths": [
+    "docs/architecture.md",
+    "docs/flagship_momentum_wrds.md",
+    "docs/leakage-safety.md",
+    "src/microalpha/broker.py",
+    "src/microalpha/data.py",
+    "src/microalpha/engine.py",
+    "src/microalpha/events.py",
+    "src/microalpha/execution.py",
+    "src/microalpha/order_flow.py",
+    "tests/test_quote_slices.py",
+    "tests/test_rebalance_admission.py",
+    "tests/test_trades_jsonl.py"
+  ],
+  "web_sources": [],
+  "test_file_sha256": {
+    "docs/architecture.md": "a78633121362f84e4952ad4a63449a5a4f1a40bb38911a6434d341cf59749d8b",
+    "docs/flagship_momentum_wrds.md": "21dfb849b415fba9de9244725efd8d2aa89b044117871ba6c80cdde74b461e03",
+    "docs/leakage-safety.md": "40ab01ac485d3c97364d4bd92242a5b7663369181c2c850045e6a81a66c8c751",
+    "src/microalpha/broker.py": "fde6fff2defb8352344bce8f2b66855aca5fd356af8941c575690eaa84bd715d",
+    "src/microalpha/data.py": "50c912eb1eda5d3b8f036082af09c62fee04a8da404ecb333a1ab2e8a7393331",
+    "src/microalpha/engine.py": "0f4526a0b5bbb458fb71402b8ff93d5eae97a93c964508b22a3abbde7720b7ca",
+    "src/microalpha/events.py": "c8fef21136f5dd30337c20ae3a4707e6110c483499af035150e88c102dba9fc7",
+    "src/microalpha/execution.py": "52e87d8df18d82234cd496d5bc8fe412e9c9f09b89c103d25f00e2c4c1ed8bd3",
+    "src/microalpha/order_flow.py": "01a5d6ccc566bab6bbd1d02ef4724a52950005842dfb3814bb25b1e311661806",
+    "tests/test_quote_slices.py": "37479fc7ba1dcd210d94d2fe909c85fba9126e6599eae9fbad20f723a192f012",
+    "tests/test_rebalance_admission.py": "26cce25e3566c02f6de8e4104f051f4356cbf623782cb0a6bc1373e3175fdf11",
+    "tests/test_trades_jsonl.py": "44808a033be622bfccf730c06a5313109f99f21ce8bf3dfa4c0a266033b84f18"
+  }
+}
