@@ -1,8 +1,9 @@
-"""Small accounting identities for the market study. No historical files needed."""
+"""Trading identities and report checks. No historical returns needed."""
 
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -151,6 +152,21 @@ def test_block_indices_preserve_the_seed_and_wrap_at_the_end():
 
 def test_mismatched_receipt_stops_before_opening_the_ledger(tmp_path):
     (tmp_path / "receipt.json").write_text("{}")
+    with pytest.raises(ValueError, match="receipt.json does not match"):
+        load_report(tmp_path)
+
+
+def test_published_receipt_authenticates_the_metrics_before_the_ledger(tmp_path):
+    source = (
+        Path(__file__).resolve().parents[1] / "docs/assets/market_case/receipt.json"
+    )
+    receipt = tmp_path / "receipt.json"
+    receipt.write_bytes(source.read_bytes())
+    (tmp_path / "metrics.json").write_text("{}")
+    with pytest.raises(ValueError, match="metrics.json does not match"):
+        load_report(tmp_path)
+
+    receipt.write_bytes(source.read_bytes() + b" ")
     with pytest.raises(ValueError, match="receipt.json does not match"):
         load_report(tmp_path)
 

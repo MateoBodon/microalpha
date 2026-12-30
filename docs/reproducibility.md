@@ -82,8 +82,11 @@ python -m microalpha.rebalance "${REPORT_DIR:?Set REPORT_DIR first}"
 ```
 
 The [calculation](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/rebalance.py)
-checks the receipt against its published fingerprint and verifies
-the other two files against that receipt. It uses the recorded weights,
+recognizes two receipts for this report. A revision to the generator’s
+check for missing or infinite values changed the recorded source
+fingerprint. All nine report files are identical. The command
+identifies the receipt it read and checks the metrics and daily
+ledger against it. It uses the recorded weights,
 market and cash returns. It does not refit the signal. The fixed
 weight is 0.625002 in the report. Moving it half a unit in its last
 decimal place in either direction leaves the displayed results unchanged.

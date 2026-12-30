@@ -7,7 +7,7 @@
   "branch_name": "feat/ticket-107-rebalancing",
   "timestamp_local": "2026-12-30T13:54:09-05:00",
   "started_at_utc": "2026-12-30T18:54:09Z",
-  "finished_at_utc": "2026-12-30T19:35:01Z",
+  "finished_at_utc": "2026-12-30T19:42:52Z",
   "env": {
     "os": "macOS",
     "python": "3.12.2",
@@ -18,6 +18,7 @@
     "mode": "market_report",
     "dataset_id": "microalpha.market-risk-case.v1",
     "receipt_sha256": "ee8fd20013c3469809c0b4054d61fa85db5eafe62de0551548c5595427bca1d1",
+    "current_receipt_sha256": "36b91b72b9d7898c9cc331be41e36eb476cac4f0d32736012540ae140bf676d9",
     "wrds_data_root": "",
     "license_notes": "Calculations use the existing July report. Only aggregate outcomes are included. No daily records, vendor inputs or source data are distributed."
   },
@@ -42,7 +43,9 @@
     "enabled": true,
     "sources": [
       "https://web.stanford.edu/~boyd/papers/pdf/cvx_portfolio.pdf",
-      "https://docs.mosek.com/portfolio-cookbook/transaction.html"
+      "https://docs.mosek.com/portfolio-cookbook/transaction.html",
+      "https://github.com/MateoBodon/microalpha/blob/35b5353144adf2a53e03206be183e95b1491cc78/src/microalpha/market_case.py",
+      "https://github.com/MateoBodon/microalpha/blob/1a2910133d75fcc873748cac9ab178553a617d1d/src/microalpha/market_case.py"
     ]
   },
   "host_env_notes": "Codex implemented the comparison and prepared the guide. Both Git fields identify the parent checked out during local testing. The SHA-256 entries identify the tested source and reports, including the uncommitted changes. The original daily report stays outside this change.",
@@ -62,7 +65,9 @@
   ],
   "web_sources": [
     "https://web.stanford.edu/~boyd/papers/pdf/cvx_portfolio.pdf",
-    "https://docs.mosek.com/portfolio-cookbook/transaction.html"
+    "https://docs.mosek.com/portfolio-cookbook/transaction.html",
+    "https://github.com/MateoBodon/microalpha/blob/35b5353144adf2a53e03206be183e95b1491cc78/src/microalpha/market_case.py",
+    "https://github.com/MateoBodon/microalpha/blob/1a2910133d75fcc873748cac9ab178553a617d1d/src/microalpha/market_case.py"
   ],
   "test_file_sha256": {
     "CHANGELOG.md": "9fd069d98bc9e64787698b49ea0e820011157a5c3aae940262830ec5e4479355",
@@ -74,7 +79,7 @@
     "docs/agent_runs/20261230_185409_ticket-107_rebalancing/COMMANDS.md": "7b29bd2a7079d3c300f98e1f972245c6debef7a8b15c9cca2e4fb7296a144735",
     "docs/agent_runs/20261230_185409_ticket-107_rebalancing/PROMPT.md": "2816ee1e5f0896762ff6a1c1c2f939230d4108da9b4645b363bbfdbea2999d6b",
     "docs/agent_runs/20261230_185409_ticket-107_rebalancing/RESULTS.md": "d6a7c4f982c9696c223a39e7d1771d47dcbd3ba886d2a4a9b6aaca5650144e78",
-    "docs/agent_runs/20261230_185409_ticket-107_rebalancing/TESTS.md": "4a31414f8a42c30001ea020901961214f150b3364f5ff4f97be2f597e995bf55",
+    "docs/agent_runs/20261230_185409_ticket-107_rebalancing/TESTS.md": "1635f43b3519cc7d08e9cc869b586ceebe5d447bb31901e5563c44daa3503956",
     "docs/api.md": "7ae2315848d53153f3e53416ff82559aa5bba176d669219e14d96c1092ec9261",
     "docs/assets/timing.css": "402d54a82791355293abad441ac68b228308968fbae161be909c4c11b97eaa0a",
     "docs/assets/timing.js": "8c82e12718ea6794ecfde2f217a7e7e7b6fb099e9e953a20b025b7833b337b3b",
@@ -82,16 +87,16 @@
     "docs/index.md": "11e287ef54b348bc1478ba055be9d0a096d5c7686e92b74e259f0415159d40a7",
     "docs/limitations.md": "1451cc7a4d19eaa0c65a9811c8121c0bc7a4d109430fa7cfa4e8878d5586556d",
     "docs/market-case.md": "57a055aaf805f393173db7e0233e6999b0ac54399be0a8f5f49b492067f62149",
-    "docs/reproducibility.md": "4d6797ffa398e5bbc4e5d4930ce845760b44e4e078bf66a703b3b67aee88f871",
+    "docs/reproducibility.md": "79badaa99ac740d20f22a52977f64299b5d51b25512d205e16869fd01d4152f0",
     "docs/timing.md": "e1ce46eaa30f366e1a6cae335b174117cd0218fcc97f47413f99669a2ed98233",
     "mkdocs.yml": "0c5dad9af133b05e7ecd2c4c0f4a631a81184d194ebc93c35240af1d8607d92e",
     "project_state/CURRENT_RESULTS.md": "7a8f6831aee26b5005b2c4b579bfcd83d8f17859e62b3d782480ead1160eb41d",
     "project_state/KNOWN_ISSUES.md": "bc7603036e37b1a700b74357729d7e529dde4fcc479308a48a0b31709fd8a870",
     "src/microalpha/market_replay.py": "f077d10b5e3e928388675000bf7b6e4dd3244c3ab2d6172dfc08f5397310f7b5",
-    "src/microalpha/rebalance.py": "def10d98ebcb68a457561955a29f25d77e63f13b7a4dc5eeaa8161f2f66c94cb",
+    "src/microalpha/rebalance.py": "3cfc55aab04d6ca52ded5fcac622e37dcc85d82e00321ac2ab13c96b3a56b7c0",
     "src/microalpha/reporting/tearsheet.py": "fe2e6060822d03fda3aa4f3de6af299cf9c667553303719de898b41490c0becf",
     "src/microalpha/reporting/wrds_summary.py": "bb295d51cec60a485008c62baa0d520dd235f138290fa8b0d72d421dd82b3c1a",
     "tests/test_cli_help.py": "d6a685202964a092c8eed94906cea318ce005f0cb5d8cec291c1ad536f056436",
-    "tests/test_rebalance.py": "fa6059a585eb087f232ee1b9b0fc85c0e898916b0a6a7c53bde99212ad8e89d7"
+    "tests/test_rebalance.py": "45d525e10682c1079c4a412de4e12717daa817d0770cdf935137f993060141cf"
   }
 }

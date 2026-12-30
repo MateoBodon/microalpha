@@ -19,7 +19,12 @@ import pandas as pd
 
 from .market_replay import _paired_indices, _paired_intervals
 
-_RECEIPT = "ee8fd20013c3469809c0b4054d61fa85db5eafe62de0551548c5595427bca1d1"
+# Public SHA-256 digests of docs/assets/market_case/receipt.json.
+# The generator's finite-value check changed, but all nine report files match.
+_RECEIPTS = {
+    "ee8fd20013c3469809c0b4054d61fa85db5eafe62de0551548c5595427bca1d1",  # pragma: allowlist secret
+    "36b91b72b9d7898c9cc331be41e36eb476cac4f0d32736012540ae140bf676d9",  # pragma: allowlist secret
+}
 _REFERENCE_SIZE = 1_000_000.0
 _VOLUME = 20_000_000_000.0
 
@@ -33,10 +38,13 @@ def _read(path: Path, digest: str) -> bytes:
     return data
 
 
-def load_report(root: Path) -> tuple[pd.DataFrame, float]:
-    """Check the two files used here against the published receipt."""
-    receipt = json.loads(_read(root / "receipt.json", _RECEIPT))
-    manifest = receipt["artifacts"]
+def load_report(root: Path) -> tuple[pd.DataFrame, float, str]:
+    """Verify the receipt and both files needed for the comparison."""
+    raw = (root / "receipt.json").read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest not in _RECEIPTS:
+        raise ValueError("receipt.json does not match the July 2026 report")
+    manifest = json.loads(raw)["artifacts"]
     metrics = json.loads(_read(root / "metrics.json", manifest["metrics.json"]))
     ledger = _read(root / "daily.csv", manifest["daily.csv"])
     daily = pd.read_csv(
@@ -53,7 +61,7 @@ def load_report(root: Path) -> tuple[pd.DataFrame, float]:
             "total_cost",
         ],
     )
-    return daily, float(metrics["static_risk_matched"]["weight"])
+    return daily, float(metrics["static_risk_matched"]["weight"]), digest
 
 
 @dataclass(frozen=True)
@@ -265,7 +273,6 @@ def compare(daily: pd.DataFrame, fixed: float) -> dict:
         )
     }
     output = {
-        "receipt_sha256": _RECEIPT,
         "sessions": len(cash),
         "dates": [str(dates[0]), str(dates[-1])],
         "fixed_weight": fixed,
@@ -319,7 +326,8 @@ def main() -> None:
     )
     args = cli.parse_args()
     try:
-        result = compare(*load_report(args.report))
+        daily, fixed, digest = load_report(args.report)
+        result = {"receipt_sha256": digest, **compare(daily, fixed)}
     except (OSError, ValueError, ArithmeticError) as error:
         cli.error(str(error))
     print(json.dumps(result, allow_nan=False, indent=2))

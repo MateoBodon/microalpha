@@ -13,8 +13,9 @@ in 2018. Both calculations use the same underlying report.
 The [regression tests](../../../tests/test_rebalance.py) cover purchases,
 sales, price drift, monthly trading, borrowing and position limits.
 They change later returns and targets while holding earlier trades
-fixed. They also check that a different receipt stops the calculation
-before it opens a ledger.
+fixed. A changed receipt stops the calculation before it opens a ledger.
+The test using the repository’s receipt also checks that altered metrics
+are rejected before any daily observations are read.
 
 ## Reproduction
 
@@ -36,6 +37,17 @@ on the workflow’s files and on both market calculation modules.
 Checking the two plotting modules more broadly showed the same five
 type diagnostics with the parent sources and the changed ones. They
 concern numeric conversions, factor rows and the equity series.
+
+## Report versions
+
+The first hosted build flagged the original receipt’s SHA-256 value.
+Checking it against both revisions exposed a compatibility issue.
+The [July source](https://github.com/MateoBodon/microalpha/blob/35b5353144adf2a53e03206be183e95b1491cc78/src/microalpha/market_case.py)
+and the [later revision](https://github.com/MateoBodon/microalpha/blob/1a2910133d75fcc873748cac9ab178553a617d1d/src/microalpha/market_case.py)
+differ in how they check for nonfinite inputs. Their receipts identify
+different source files but agree on all nine output files. The comparison
+now accepts either published receipt, records which one it read and
+rejects a changed ledger. Both versions produced the same estimates.
 
 ## Annual comparison
 
