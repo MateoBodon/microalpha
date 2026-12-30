@@ -154,6 +154,7 @@
   padding: .65em;
   border-bottom: 1px solid var(--rule);
 }
+.md-typeset .period-returns td::after { content: "%"; }
 .md-typeset .period-returns th:first-child { text-align: left; }
 .md-typeset .period-returns thead th { background: var(--soft); }
 .md-typeset .timing-download { font-size: .9em; }

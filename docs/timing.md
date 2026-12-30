@@ -55,25 +55,26 @@ and also included zero.
 
 ## Returns for each part of the backtest
 
-The first period begins on January 4, 2017. Returns compound within
-each period. Both schedules use the same 21-session rule.
+The table shows compound returns in percent, starting January 4, 2017.
+The two schedules apply the same signal to the next session or one
+session later. The fixed mix rebalances daily.
 
 <table class="period-returns" id="period-returns">
-<thead><tr><th scope="col">Year</th><th scope="col">Next session</th><th scope="col">Delayed</th><th scope="col">Fixed mix</th></tr></thead>
+<thead><tr><th scope="col">Year</th><th scope="col">Next</th><th scope="col">Later</th><th scope="col">Fixed</th></tr></thead>
 <tbody>
-<tr data-sessions="250"><th scope="row">2017</th><td data-return="0.267371731402">26.74%</td><td data-return="0.266550425946">26.66%</td><td data-return="0.123297791443">12.33%</td></tr>
-<tr data-sessions="251"><th scope="row">2018</th><td data-return="-0.010398055591">−1.04%</td><td data-return="-0.025937865649">−2.59%</td><td data-return="-0.015194585761">−1.52%</td></tr>
-<tr data-sessions="252"><th scope="row">2019</th><td data-return="0.170897463165">17.09%</td><td data-return="0.166900107287">16.69%</td><td data-return="0.197568715860">19.76%</td></tr>
-<tr data-sessions="253"><th scope="row">2020</th><td data-return="0.137793243626">13.78%</td><td data-return="0.111333136267">11.13%</td><td data-return="0.164110150295">16.41%</td></tr>
-<tr data-sessions="252"><th scope="row">2021</th><td data-return="0.127087518159">12.71%</td><td data-return="0.145991277626">14.60%</td><td data-return="0.145672207752">14.57%</td></tr>
-<tr data-sessions="251"><th scope="row">2022</th><td data-return="-0.100117550625">−10.01%</td><td data-return="-0.102225438602">−10.22%</td><td data-return="-0.119175463736">−11.92%</td></tr>
-<tr data-sessions="250"><th scope="row">2023</th><td data-return="0.187071606815">18.71%</td><td data-return="0.187201326913">18.72%</td><td data-return="0.184778472017">18.48%</td></tr>
-<tr data-sessions="252"><th scope="row">2024</th><td data-return="0.178460592173">17.85%</td><td data-return="0.186216528375">18.62%</td><td data-return="0.173339890292">17.33%</td></tr>
-<tr data-sessions="186"><th scope="row">2025¹</th><td data-return="0.102227232529">10.22%</td><td data-return="0.083274074056">8.33%</td><td data-return="0.112865829964">11.29%</td></tr>
+<tr data-sessions="250"><th scope="row">2017</th><td data-return="0.267371731402">26.74</td><td data-return="0.266550425946">26.66</td><td data-return="0.123297791443">12.33</td></tr>
+<tr data-sessions="251"><th scope="row">2018</th><td data-return="-0.010398055591">−1.04</td><td data-return="-0.025937865649">−2.59</td><td data-return="-0.015194585761">−1.52</td></tr>
+<tr data-sessions="252"><th scope="row">2019</th><td data-return="0.170897463165">17.09</td><td data-return="0.166900107287">16.69</td><td data-return="0.197568715860">19.76</td></tr>
+<tr data-sessions="253"><th scope="row">2020</th><td data-return="0.137793243626">13.78</td><td data-return="0.111333136267">11.13</td><td data-return="0.164110150295">16.41</td></tr>
+<tr data-sessions="252"><th scope="row">2021</th><td data-return="0.127087518159">12.71</td><td data-return="0.145991277626">14.60</td><td data-return="0.145672207752">14.57</td></tr>
+<tr data-sessions="251"><th scope="row">2022</th><td data-return="-0.100117550625">−10.01</td><td data-return="-0.102225438602">−10.22</td><td data-return="-0.119175463736">−11.92</td></tr>
+<tr data-sessions="250"><th scope="row">2023</th><td data-return="0.187071606815">18.71</td><td data-return="0.187201326913">18.72</td><td data-return="0.184778472017">18.48</td></tr>
+<tr data-sessions="252"><th scope="row">2024</th><td data-return="0.178460592173">17.85</td><td data-return="0.186216528375">18.62</td><td data-return="0.173339890292">17.33</td></tr>
+<tr data-sessions="186"><th scope="row">2025¹</th><td data-return="0.102227232529">10.22</td><td data-return="0.083274074056">8.33</td><td data-return="0.112865829964">11.29</td></tr>
 </tbody>
 </table>
 
-¹ Through September 30, 2025. The fixed mix rebalances daily.
+¹ Through September 30, 2025.
 
 The calculation assumes the portfolio can borrow at the rate it earns
 on cash. Capping stock exposure at 100% cut the daily rule’s gain in

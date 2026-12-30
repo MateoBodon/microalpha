@@ -36,11 +36,11 @@ from market volatility over 2010–16. The July 2026 report charged only
 the daily rule for changes in its target. These are the results over
 all 2,198 sessions, starting one session before the timing comparison.
 
-| Portfolio | Annual return | Worst drawdown | Sharpe over cash |
-| --- | ---: | ---: | ---: |
-| Daily rule | 11.77% | −15.31% | 0.8275 |
-| Fixed mix | 10.67% | −22.38% | 0.7058 |
-| US market | 15.14% | −34.22% | 0.7058 |
+| Portfolio | Annual return | Worst drawdown |
+| --- | ---: | ---: |
+| Daily rule | 11.77% | −15.31% |
+| Fixed mix | 10.67% | −22.38% |
+| US market | 15.14% | −34.22% |
 
 Each drawdown starts at that portfolio’s own peak. The [market study](docs/market-case.md)
 reports volatility and traces both the original costs and the cost of
@@ -61,9 +61,11 @@ The July 2026 report divided the mean of *total* daily returns by their
 standard deviation and annualized the ratio. Its `sharpe` field gives
 1.04 for the daily rule, 0.90 for the fixed mix and 0.83 for the market.
 
-Subtract the daily cash return and the two benchmarks tie in the
-original comparison. The fixed mix earns a constant fraction of the market's excess return,
-so its mean and standard deviation shrink in the same proportion.
+After subtracting the daily cash return, the Sharpe ratios were
+**0.8275 for the daily rule and 0.7058 for both benchmarks**.
+In the original comparison the fixed mix earned a constant fraction
+of the market’s excess return. Its mean and standard deviation
+therefore shrank in the same proportion.
 The daily rule's estimated lead in Sharpe is **0.122**. The paired
 95% interval runs from **−0.240 to +0.478** with blocks averaging
 15 sessions.

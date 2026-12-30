@@ -7,17 +7,19 @@ weight each day brought the worst loss down to **15.31%**. The daily
 rule also earned more than the fixed mix. The [return advantage depended
 on 2017](timing.md), when the rule often borrowed to hold more stock.
 
-| January 2017 to September 2025 | Daily target | Fixed mix | US market |
-| --- | ---: | ---: | ---: |
-| Annual compound return | 11.77% | 10.67% | 15.14% |
-| Worst drawdown | −15.31% | −22.38% | −34.22% |
-| Annual volatility | 11.37% | 12.03% | 19.25% |
-| Sharpe over cash | 0.8275 | 0.7058 | 0.7058 |
-| Original ratio using total returns | 1.0362 | 0.9030 | 0.8290 |
+The July 2026 report covers January 2017 through September 2025.
+It charges trading costs only to the daily rule.
+
+| Portfolio | Annual return | Worst drawdown |
+| --- | ---: | ---: |
+| Daily rule | 11.77% | −15.31% |
+| Fixed mix | 10.67% | −22.38% |
+| US market | 15.14% | −34.22% |
 
 Each drawdown starts at that portfolio's own running peak. The worst
-declines need not coincide. The backtest charges trading costs only
-to the daily rule. [Check the cost arithmetic](examples.md#gross-and-net-returns).
+declines need not coincide. Annual volatility was 19.25% for the market,
+12.03% for the fixed mix and 11.37% for the daily rule.
+[Check the cost arithmetic](examples.md#gross-and-net-returns).
 
 <a id="how-the-two-lower-risk-portfolios-differed"></a>
 
@@ -129,6 +131,12 @@ The fixed mix looks better than the market in the July 2026 report's
 `sharpe` field. That ratio used total returns. Cash earned interest,
 and that interest stayed in both the mean and the standard deviation.
 
+| Portfolio | Total return ratio | Sharpe over cash |
+| --- | ---: | ---: |
+| Daily rule | 1.0362 | 0.8275 |
+| Fixed mix | 0.9030 | 0.7058 |
+| US market | 0.8290 | 0.7058 |
+
 Subtract cash each day and the difference disappears. Let `x` be
 the market's daily return above cash. The fixed mix earns `w × x`
 above cash, where `w` is positive and constant (0.625002, rounded).
@@ -139,8 +147,8 @@ Market Sharpe = √252 × mean(x) / sample_sd(x)
 Fixed Sharpe  = √252 × w × mean(x) / (w × sample_sd(x))
 ```
 
-The two benchmarks therefore have the same Sharpe over cash, **0.7058**.
-The daily rule’s [market exposure](factors.md) varies, so its Sharpe can differ.
+That cancellation explains the tie. The daily rule’s [market exposure](factors.md)
+varies, so its Sharpe can differ.
 
 Once the fixed mix pays to rebalance, it no longer earns a constant
 multiple of the market’s excess return. The two ratios over cash
