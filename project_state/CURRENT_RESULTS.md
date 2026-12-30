@@ -9,6 +9,14 @@ commands:
 
 # Current Results
 
+## Orders near the end of a sample
+
+If a stock’s history ended before a split order finished, earlier
+versions could increase the size of the first fill. The corrected
+[quote queue](../docs/architecture.md#unfilled-shares) leaves the
+missing shares unfilled. The saved reports alone cannot establish
+which orders were affected. No historical return was recalculated.
+
 ## Stock simulations that need a calendar check
 
 The sample runs below used an earlier CSV reader. Its event stream

@@ -119,7 +119,7 @@ class CsvDataHandler(DataHandler):
     ) -> List[int]:
         """
         Gets the next `n` timestamps from the data starting after a given timestamp.
-        Used by the TWAP execution handler to schedule child orders.
+        For direct projections onto known times. The engine waits for observations.
         """
         if self.data is None or (symbol is not None and symbol != self.symbol):
             return []
@@ -269,7 +269,9 @@ class MultiCsvDataHandler(DataHandler):
                 price = state.price_at(ts_int, mode=self.mode)
                 if price is None:
                     continue
-                yield MarketEvent(ts_int, sym, price, 0.0)
+                yield MarketEvent(
+                    ts_int, sym, price, 0.0, observed=state.last_ts == ts_int
+                )
 
     def get_latest_price(self, symbol: str, timestamp: int):
         df = self.frames.get(symbol)
@@ -281,7 +283,7 @@ class MultiCsvDataHandler(DataHandler):
     def get_future_timestamps(
         self, start_timestamp: int, n: int, symbol: str | None = None
     ) -> List[int]:
-        # Execution schedules must use events actually observed for the order symbol.
+        # A dated projection can only use actual quotes for the order symbol.
         ts = CsvDataHandler._to_datetime(start_timestamp)
         if symbol is not None:
             frame = self.frames.get(symbol)

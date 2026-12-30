@@ -26,5 +26,8 @@ The report alone cannot tell us whether that happened.
 
 Before reusing a result, check the [order of the original quotes](leakage-safety.md#prices-in-file-order),
 the [membership and release dates](wrds.md) and the
-[opening cash in each test](rolling-accounts.md). Count the trading
-sessions in each window. Its calendar span includes weekends and holidays.
+[opening cash in each test](rolling-accounts.md). For an order split
+across several dates, compare the intended quantities with the
+[shares filled near the end of the test](leakage-safety.md#missing-quotes).
+Earlier code could compress the order into the last available quotes.
+Count trading sessions separately from weekends and holidays.

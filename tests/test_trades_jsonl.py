@@ -52,3 +52,50 @@ def test_trades_jsonl_contains_inventory_and_is_monotonic(tmp_path: Path):
     for trade in trades:
         running_inventory += float(trade["qty"])
         assert abs(running_inventory - float(trade["inventory"])) < 1e-9
+
+
+def test_end_of_sample_does_not_resize_prior_purchases(tmp_path):
+    # One order for 400 shares after the second close. The second run
+    # ends early, after only two of the four scheduled purchases.
+    prefix = None
+    for n in (6, 4):
+        folder = tmp_path / str(n)
+        folder.mkdir()
+        prices = [110, 108, 106, 104, 102, 101][:n]
+        pd.DataFrame(
+            {"close": prices}, index=pd.bdate_range("2025-02-03", periods=n)
+        ).to_csv(folder / "A.csv")
+        cfg = {
+            "data_path": str(folder),
+            "symbol": "A",
+            "cash": 100_000.0,
+            "seed": 21,
+            "exec": {"type": "twap", "slices": 4, "commission": 0.25},
+            "strategy": {
+                "name": "MeanReversionStrategy",
+                "params": {"lookback": 2, "z_threshold": 0.5},
+            },
+            "artifacts_dir": str(folder / "results"),
+        }
+        config = folder / "order.yaml"
+        config.write_text(yaml.safe_dump(cfg))
+        result = run_from_config(str(config))
+        fills = [
+            json.loads(line)
+            for line in Path(result["trades_path"]).read_text().splitlines()
+        ]
+        assert [v["qty"] for v in fills] == [100] * (n - 2)
+        if prefix is None:
+            prefix = fills[:2]
+        assert fills[:2] == prefix
+        assert fills[1]["inventory"] == 200
+        assert fills[1]["cash"] == 100_000 - 100 * (106 + 104) - 50
+        report = Path(result["order_flow_diagnostics_path"])
+        summary = json.loads(report.read_text())["summary"]
+        manifest = json.loads((report.parent / "manifest.json").read_text())
+        assert manifest["order_flow_summary"] == summary
+        assert summary["quote_accepted_qty"] == 400
+        assert summary["quote_filled_qty"] == (n - 2) * 100
+        assert summary["quote_unfilled_qty_by_reason"] == (
+            {} if n == 6 else {"end_of_data": 200}
+        )

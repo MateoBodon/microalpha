@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Orders across multiple quotes
+
+- The engine fixes the quantities when an order arrives and waits for
+  fresh quotes. A shorter series can leave [unfilled shares](docs/architecture.md#unfilled-shares).
+  A strict daily rebalance now detects outstanding quantities even on
+  the last day.
+- Direct summaries of sliced orders now use the last successful fill
+  time and weight slippage by shares. Direct VWAP remains a retrospective
+  calculation.
+
 ### Stock price files
 
 - The CSV readers reject missing, repeated or decreasing timestamps

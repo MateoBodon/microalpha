@@ -4,6 +4,20 @@
 - `make export-wrds` requires local credentials with owner-only access and a connection to WRDS.
 - Large data directories (`data_sp500/`, `data_sp500_enriched/`) are present; avoid deep parsing in automation.
 
+## Execution timing
+
+The [earlier simulator](../docs/agent_runs/20261230_165802_ticket-106_pending-slices/RESULTS.md)
+could increase an early purchase when later quotes disappeared.
+The engine now waits for observed quotes. It assumes that orders
+can wait through a halt and that the market can absorb each modeled
+fill. The quote alone cannot establish either condition.
+
+The [share reconciliation](../docs/architecture.md#unfilled-shares)
+covers the built-in quote queue. Check the schedule separately for
+custom executors, subclasses and the limit order book. Direct
+`VWAP.execute` uses realized volumes. Running it in place of the engine
+would introduce future information.
+
 ## Market case v1
 
 GitHub omits the guide’s chart styles. The [Sharpe comparison](../docs/market-case.md#how-uncertain-is-the-difference)

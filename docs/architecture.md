@@ -34,10 +34,10 @@ transition costs unresolved.
 ## Trace one decision
 
 Start with the [price history](leakage-safety.md#prices-in-file-order).
-With forward filling, the simulator can mark a holding using its
-last known price when a different stock trades. For a delayed fill,
-the CSV reader looks for the next timestamp in the ordered file for
-the stock being traded.
+When one stock trades, the multi-stock reader can carry forward the
+last price of another stock to value a holding. It marks that price
+with `observed=False`. An order in the second stock must wait for
+a fresh quote in that stock.
 
 1. **Check the information set.** Compare the membership snapshot,
    the last price used to rank securities and the decision timestamp.
@@ -50,10 +50,52 @@ the stock being traded.
    filled holdings and reserves room for the batch at decision prices.
    A pending sale cannot release capacity before it fills. Price changes
    and fees can still take marked holdings beyond the sizing limits.
-4. **Check the execution clock.** A new strict daily order cannot
-   fill on its decision date. Other execution models can permit
-   same-event fills. Even a delayed schedule assumes that future
-   event times are known. A halt or delisting can break that assumption.
+4. **Check the execution clock.** A strict daily order cannot fill
+   on its decision date. If a new rebalance arrives with an earlier
+   purchase or sale still pending, the engine stops. This also holds
+   on the last day of the test.
+
+## Unfilled shares
+
+TWAP divides the order equally across successive quotes, even
+when the time between them varies. In replay, VWAP also uses equal
+quantities because later volumes are unknown. The shortfall model
+can concentrate purchases or sales at the start. An urgency ratio
+of 0.5 halves each successive weight before rounding. A ratio of 1
+gives equal weights.
+
+When order diagnostics are enabled, a single run writes
+`order_flow_diagnostics.json`. For the holdout, look for the
+same filename with `holdout_` at the start.
+
+For a walk-forward test, find the fold in `folds.json` and read
+its `order_flow_diagnostics` section.
+
+Find the decision under `entries` or use `summary` for that account.
+The `quote_orders` count tells you how many orders went through
+the queue. Purchases and sales both count as positive numbers of
+shares.
+
+1. Start with the requested shares in `quote_accepted_qty`.
+2. Subtract the shares that traded, `quote_filled_qty`.
+3. Compare the difference with the sum of the amounts in
+   `quote_unfilled_qty_by_reason`. They should match.
+
+The reason matters. With `partial_fill` a quote arrived but only
+part of the requested quantity traded. With `end_of_data` the
+[test ended before a quote arrived](leakage-safety.md#missing-quotes).
+Each test account starts with an empty queue.
+
+This check covers the standard market, impact and sliced executors
+in `SimulatedBroker`. Custom planners and the limit order book keep
+their own scheduling rules. The book can allow an immediate fill or
+defer a receipt to a known later timestamp.
+
+For an order split into parts, `plan` projects quantities onto
+dates in the file. A direct call to `execute` aggregates the fills.
+In particular, `VWAP.execute` weights purchases and sales by the
+volumes recorded later. Use it for a retrospective comparison.
+Use the engine to apply fills as each quote arrives.
 
 <a id="interpret-the-output"></a>
 

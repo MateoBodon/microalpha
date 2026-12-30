@@ -95,6 +95,10 @@ class Executor:
         counts = Counter(self._reject_reasons)
         return counts.most_common(1)[0][0]
 
+    def quote_sizes(self, order: OrderEvent) -> tuple[int, ...]:
+        """Quantity to attempt on each successive observation of this symbol."""
+        return (order.qty,)
+
     def execute(self, order: OrderEvent, current_ts: int) -> Optional[FillEvent]:
         self._reset_reject_tracking()
         fill_ts = self._fill_timestamp(order, current_ts)
@@ -107,7 +111,7 @@ class Executor:
         return fill
 
     def plan(self, order: OrderEvent, current_ts: int) -> list[ExecutionPlan]:
-        """Schedule execution without reading future market observations."""
+        """Project onto a known quote calendar without reading later prices."""
         self._reset_reject_tracking()
         fill_ts = self._fill_timestamp(order, current_ts)
         if fill_ts is None:
@@ -340,7 +344,20 @@ class Executor:
         return self._symbol_meta.get(symbol.upper(), SymbolMeta())
 
 
-class TWAP(Executor):
+def _apportion(qty: int, weights: Sequence[float]) -> tuple[int, ...]:
+    """Round weighted shares by largest remainder, breaking ties by time."""
+    raw = [qty * w for w in weights]
+    sizes = [int(x) for x in raw]
+    extra = qty - sum(sizes)
+    by_fraction = sorted(range(len(raw)), key=lambda i: raw[i] - sizes[i], reverse=True)
+    for i in by_fraction[:extra]:
+        sizes[i] += 1
+    if sum(sizes) != qty:
+        raise ValueError("Cannot apportion this quantity at floating-point precision.")
+    return tuple(sizes)
+
+
+class _SlicedExecutor(Executor):
     def __init__(
         self,
         data_handler,
@@ -359,93 +376,56 @@ class TWAP(Executor):
         )
         self.slices = max(1, slices)
 
-    def execute(self, order: OrderEvent, current_ts: int) -> Optional[FillEvent]:
+    def quote_sizes(self, order: OrderEvent) -> tuple[int, ...]:
+        """Commit quantities at submission, before any later quotes arrive."""
+        base, extra = divmod(order.qty, self.slices)
+        return tuple(base + int(i < extra) for i in range(min(self.slices, order.qty)))
+
+    def plan(self, order: OrderEvent, current_ts: int) -> list[ExecutionPlan]:
+        """Project the fixed quantities onto a known calendar for inspection."""
         self._reset_reject_tracking()
-        future = self._future_timestamps(order.symbol, current_ts, self.slices)
+        sizes = self.quote_sizes(order)
+        future = self._future_timestamps(order.symbol, current_ts, len(sizes))
         if not future:
             self._record_reject("no_future_market_event")
-            return None
+        return [ExecutionPlan(ts, order, n) for ts, n in zip(future, sizes) if n]
 
-        base = order.qty // len(future)
-        remainder = order.qty % len(future)
+    def execute(self, order: OrderEvent, current_ts: int) -> Optional[FillEvent]:
+        """Aggregate realized fills after the fact. The engine fills one at a time."""
+        return self._aggregate(self.plan(order, current_ts))
 
-        total_signed_qty = 0
-        total_trade_value = 0.0
-        total_commission = 0.0
-        slippages = []
-        last_ts = future[-1]
+    def _aggregate(self, plans: list[ExecutionPlan]) -> Optional[FillEvent]:
+        fills = []
+        for plan in plans:
+            fill = self._build_fill(plan.order, plan.timestamp, plan.qty)
+            if fill is not None:
+                fills.append(fill)
 
-        for idx, ts in enumerate(future):
-            qty = base + (1 if idx < remainder else 0)
-            if qty == 0:
-                continue
-            partial = self._build_fill(order, ts, qty)
-            if partial is None:
-                continue
-            total_signed_qty += partial.qty
-            total_trade_value += partial.price * partial.qty
-            total_commission += partial.commission
-            slippages.append(partial.slippage)
-
-        if total_signed_qty == 0:
+        if not fills:
             self.last_reject_reason = self._summarize_reject_reasons()
             return None
 
-        avg_price = total_trade_value / total_signed_qty
-        avg_slippage = sum(slippages) / len(slippages) if slippages else 0.0
-
+        qty = sum(f.qty for f in fills)
+        self.last_reject_reason = None
         return FillEvent(
-            timestamp=last_ts,
-            symbol=order.symbol,
-            qty=total_signed_qty,
-            price=avg_price,
-            commission=total_commission,
-            slippage=avg_slippage,
+            timestamp=fills[-1].timestamp,
+            symbol=fills[-1].symbol,
+            qty=qty,
+            price=sum(f.price * f.qty for f in fills) / qty,
+            commission=sum(f.commission for f in fills),
+            slippage=sum(abs(f.qty) * f.slippage for f in fills) / abs(qty),
         )
 
-    def plan(self, order: OrderEvent, current_ts: int) -> list[ExecutionPlan]:
-        self._reset_reject_tracking()
-        future = self._future_timestamps(order.symbol, current_ts, self.slices)
-        if not future:
-            self._record_reject("no_future_market_event")
-            return []
-        base = order.qty // len(future)
-        remainder = order.qty % len(future)
-        return [
-            ExecutionPlan(ts, order, base + (1 if idx < remainder else 0))
-            for idx, ts in enumerate(future)
-            if base + (1 if idx < remainder else 0) > 0
-        ]
+
+class TWAP(_SlicedExecutor):
+    """Split equally across successive quotes, allocating extra shares first."""
 
 
-class VWAP(Executor):
-    """Volume-weighted execution across future timestamps.
-
-    Allocates order quantity proportional to available volumes at future ticks.
-    If volumes are missing, falls back to equal weighting.
-    """
-
-    slices: int
-
-    def __init__(
-        self,
-        data_handler,
-        price_impact: float = 0.0,
-        commission: float = 0.0,
-        slices: int = 4,
-        slippage_model: SlippageModel | None = None,
-        **kwargs: Any,
-    ):
-        super().__init__(
-            data_handler=data_handler,
-            price_impact=price_impact,
-            commission=commission,
-            slippage_model=slippage_model,
-            **kwargs,
-        )
-        self.slices = max(1, slices)
+class VWAP(_SlicedExecutor):
+    """Use equal slices in replay. Direct execute uses realized volume weights."""
 
     def execute(self, order: OrderEvent, current_ts: int) -> Optional[FillEvent]:
+        """Retrospective benchmark using all volumes in the observed window."""
         self._reset_reject_tracking()
         future = self._future_timestamps(order.symbol, current_ts, self.slices)
         if not future:
@@ -467,77 +447,14 @@ class VWAP(Executor):
         else:
             weights = [v / total_vol for v in vols]
 
-        # Allocate integer shares by largest remainder method
-        raw = [w * order.qty for w in weights]
-        base = [int(x) for x in raw]
-        allocated = sum(base)
-        remainder = order.qty - allocated
-        remainders = [(i, raw[i] - base[i]) for i in range(len(raw))]
-        remainders.sort(key=lambda x: x[1], reverse=True)
-        for i in range(remainder):
-            base[remainders[i % len(base)][0]] += 1
-
-        total_signed_qty = 0
-        total_trade_value = 0.0
-        total_commission = 0.0
-        slippages: list[float] = []
-        last_ts = future[-1]
-        for qty, ts in zip(base, future):
-            if qty == 0:
-                continue
-            partial = self._build_fill(order, ts, qty)
-            if partial is None:
-                continue
-            total_signed_qty += partial.qty
-            total_trade_value += partial.price * partial.qty
-            total_commission += partial.commission
-            slippages.append(partial.slippage)
-
-        if total_signed_qty == 0:
-            self.last_reject_reason = self._summarize_reject_reasons()
-            return None
-        avg_price = total_trade_value / total_signed_qty
-        avg_slippage = sum(slippages) / len(slippages) if slippages else 0.0
-        return FillEvent(
-            timestamp=last_ts,
-            symbol=order.symbol,
-            qty=total_signed_qty,
-            price=avg_price,
-            commission=total_commission,
-            slippage=avg_slippage,
+        sizes = _apportion(order.qty, weights)
+        return self._aggregate(
+            [ExecutionPlan(ts, order, n) for ts, n in zip(future, sizes) if n]
         )
 
-    def plan(self, order: OrderEvent, current_ts: int) -> list[ExecutionPlan]:
-        """Schedule ex-ante slices without peeking at realized future volume.
 
-        Realized future volume cannot be used to size an order while the engine
-        is still at ``current_ts``. Until a historical intraday volume profile is
-        supplied explicitly, the safe engine path uses equal planned slices and
-        lets each slice's slippage model observe only its current tick.
-        """
-        self._reset_reject_tracking()
-        future = self._future_timestamps(order.symbol, current_ts, self.slices)
-        if not future:
-            self._record_reject("no_future_market_event")
-            return []
-        base = order.qty // len(future)
-        remainder = order.qty % len(future)
-        return [
-            ExecutionPlan(ts, order, base + (1 if idx < remainder else 0))
-            for idx, ts in enumerate(future)
-            if base + (1 if idx < remainder else 0) > 0
-        ]
-
-
-class ImplementationShortfall(Executor):
-    """Front-loaded schedule approximating IS minimisation.
-
-    Uses geometric weights controlled by `urgency` (0<urgency<=1),
-    with higher urgency concentrating more size early.
-    """
-
-    slices: int
-    urgency: float
+class ImplementationShortfall(_SlicedExecutor):
+    """Geometric sizing. A smaller urgency ratio moves more shares earlier."""
 
     def __init__(
         self,
@@ -553,83 +470,19 @@ class ImplementationShortfall(Executor):
             data_handler=data_handler,
             price_impact=price_impact,
             commission=commission,
+            slices=slices,
             slippage_model=slippage_model,
             **kwargs,
         )
-        self.slices = max(1, slices)
         self.urgency = max(1e-3, min(float(urgency), 1.0))
 
-    def execute(self, order: OrderEvent, current_ts: int) -> Optional[FillEvent]:
-        self._reset_reject_tracking()
-        future = self._future_timestamps(order.symbol, current_ts, self.slices)
-        if not future:
-            self._record_reject("no_future_market_event")
-            return None
-        # Geometric weights, normalised
-        weights = np.array([self.urgency**i for i in range(len(future))], dtype=float)
-        s = float(weights.sum()) or 1.0
-        weights = (weights / s).tolist()
-
-        raw = [w * order.qty for w in weights]
-        base = [int(x) for x in raw]
-        allocated = sum(base)
-        remainder = order.qty - allocated
-        remainders = [(i, raw[i] - base[i]) for i in range(len(raw))]
-        remainders.sort(key=lambda x: x[1], reverse=True)
-        for i in range(remainder):
-            base[remainders[i % len(base)][0]] += 1
-
-        total_signed_qty = 0
-        total_trade_value = 0.0
-        total_commission = 0.0
-        slippages: list[float] = []
-        last_ts = future[-1]
-        for qty, ts in zip(base, future):
-            if qty == 0:
-                continue
-            partial = self._build_fill(order, ts, qty)
-            if partial is None:
-                continue
-            total_signed_qty += partial.qty
-            total_trade_value += partial.price * partial.qty
-            total_commission += partial.commission
-            slippages.append(partial.slippage)
-
-        if total_signed_qty == 0:
-            self.last_reject_reason = self._summarize_reject_reasons()
-            return None
-        avg_price = total_trade_value / total_signed_qty
-        avg_slippage = sum(slippages) / len(slippages) if slippages else 0.0
-        return FillEvent(
-            timestamp=last_ts,
-            symbol=order.symbol,
-            qty=total_signed_qty,
-            price=avg_price,
-            commission=total_commission,
-            slippage=avg_slippage,
-        )
-
-    def plan(self, order: OrderEvent, current_ts: int) -> list[ExecutionPlan]:
-        self._reset_reject_tracking()
-        future = self._future_timestamps(order.symbol, current_ts, self.slices)
-        if not future:
-            self._record_reject("no_future_market_event")
-            return []
-        weights = np.array([self.urgency**i for i in range(len(future))], dtype=float)
-        weights /= float(weights.sum()) or 1.0
-        raw = [float(weight) * order.qty for weight in weights]
-        quantities = [int(value) for value in raw]
-        remainder = order.qty - sum(quantities)
-        fractions = sorted(
-            range(len(raw)), key=lambda idx: raw[idx] - quantities[idx], reverse=True
-        )
-        for idx in range(remainder):
-            quantities[fractions[idx % len(fractions)]] += 1
-        return [
-            ExecutionPlan(ts, order, qty)
-            for ts, qty in zip(future, quantities)
-            if qty > 0
-        ]
+    def quote_sizes(self, order: OrderEvent) -> tuple[int, ...]:
+        if self.urgency == 1.0:
+            return super().quote_sizes(order)
+        weights = np.array([self.urgency**i for i in range(self.slices)], dtype=float)
+        weights /= float(weights.sum())
+        # Nonincreasing weights and stable rounding put all zero sizes at the end.
+        return tuple(n for n in _apportion(order.qty, weights.tolist()) if n)
 
 
 class SquareRootImpact(Executor):

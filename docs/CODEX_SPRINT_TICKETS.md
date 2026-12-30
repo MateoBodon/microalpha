@@ -857,3 +857,10 @@ future quote cannot change an earlier price history, decision or fill.
 Preserve the strict daily calendar rules and distinguish the stock
 simulator from the market study.
 [Reproduction and checks](agent_runs/20261230_152800_ticket-105_csv-order/TESTS.md).
+
+## ticket-106 — Orders across multiple quotes
+
+Keep the first trades fixed when later stock quotes disappear.
+Reconcile open quantities at the end of a test, distinguish a fresh
+quote from a carried price and check the strict daily rebalance rule.
+[Reproduction and checks](agent_runs/20261230_165802_ticket-106_pending-slices/TESTS.md).

@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+[Ticket 106](docs/agent_runs/20261230_165802_ticket-106_pending-slices/RESULTS.md)
+traces an oversized purchase to quotes missing later in the file.
+The engine now sizes orders at submission. The [order record](docs/architecture.md#unfilled-shares)
+accounts separately for a partial fill and a missing quote.
+
 [Ticket 105](docs/agent_runs/20261230_152800_ticket-105_csv-order/RESULTS.md)
 traces a simulated fill to a price that should have been unavailable.
 Both CSV readers now validate time order before slicing a file or
