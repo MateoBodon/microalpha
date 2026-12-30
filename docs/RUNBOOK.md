@@ -1,7 +1,7 @@
 # Local checks for Microalpha
 
 To inspect the historical market report, use the
-[pinned verifier](../README.md#install-the-verifier) and
+[verifier](../README.md#install-the-verifier) and
 [replay instructions](reproducibility.md). The steps below check
 a development copy of the current source.
 
@@ -15,7 +15,8 @@ following commands from the root of a development checkout.
 ```bash
 export PYTHONPATH="$PWD/src"
 python -m microalpha verify --help
-python -m pytest -q tests/test_docs_links.py \
+python -m microalpha.rebalance --help
+python -m pytest -q tests/test_docs_links.py tests/test_rebalance.py \
   tests/test_market_replay.py::test_same_return_cannot_move_own_weight \
   tests/test_market_replay.py::test_cash_relative_scale_invariance_and_first_day_loss
 python -m mkdocs build --strict --site-dir "$(mktemp -d)"

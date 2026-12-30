@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import matplotlib.pyplot as plt
 import pandas as pd
 import yaml
 
@@ -651,6 +650,8 @@ def _spa_failure_banner(spa_status: str, spa_skip_reason: str | None) -> list[st
 
 
 def _render_spa_placeholder(destination: Path, message: str) -> None:
+    import matplotlib.pyplot as plt
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 3.5))
     ax.axis("off")
@@ -672,6 +673,8 @@ def _render_spa_plot(
             destination, f"SPA degenerate: {reason or 'invalid inputs'}"
         )
         return SpaRenderResult(destination, "degenerate", reason)
+
+    import matplotlib.pyplot as plt
 
     candidates = spa_payload.get("candidate_stats") or []
     labels = [

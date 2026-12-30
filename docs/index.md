@@ -1,13 +1,18 @@
 # Volatility targeting in US stocks<span id="what-did-a-smaller-drawdown-cost"></span>
 
-From January 2017 through September 2025, a portfolio that adjusted its
-stock exposure every day earned **3.37 percentage points less per year**
-than the US market. It also took far less risk.
+A portfolio that adjusted its stock exposure each day lost **15.31%**
+in its worst drawdown from January 2017 through September 2025.
+A portfolio with a fixed 62.5% in stocks and the rest in cash lost
+**22.38%**. The US market lost **34.22%**.
 
-A closer comparison is a portfolio that kept **62.5% in stocks** and
-the rest in cash. Both portfolios aimed for 10% annual volatility.
-Against this fixed mix, the daily rule earned **1.10 points more per
-year** and cut the worst drawdown by **7.07 points**.
+The daily rule also earned more than the fixed mix. That result depended
+on one year. When both accounts started in 2018, the fixed mix
+earned **10.37% a year** against **9.82%** for the daily rule.
+Their worst drawdowns barely changed.
+
+[See how each year affected the comparison](timing.md)
+
+## The original backtest
 
 <figure class="risk-chart" aria-label="Results for the same 2,198 trading sessions">
   <figcaption>Annual compound return</figcaption>
@@ -24,20 +29,11 @@ year** and cut the worst drawdown by **7.07 points**.
   </dl>
 </figure>
 
-Only the daily rule paid modeled trading costs. Each decline starts
-at that portfolio’s own peak. The study attributes the 2,198 daily
-observations to the Kenneth R. French Data Library.
-
-<details class="cost-note">
-  <summary>Trading costs and the return comparison</summary>
-  <p>The daily rule earned <strong>11.84%</strong> a year before costs.
-  Deducting commission, half the spread and an allowance for market
-  impact brought it to <strong>11.77%</strong>. At five times those
-  charges the return fell to <strong>11.50%</strong>, still above the
-  fixed mix’s 10.67%.</p>
-  <p>The calculation keeps the daily weights unchanged. Actual
-  financing costs, prices and fills could change the result.</p>
-</details>
+Each decline starts at that portfolio’s own peak. The July 2026 report
+attributes the 2,198 daily observations to the Kenneth R. French Data
+Library. Only the daily rule paid trading costs in that comparison.
+[Charging both portfolios for rebalancing](market-case.md#trading-after-a-price-move)
+left the gap in drawdowns at 7.07 percentage points.
 
 <a id="did-changing-exposure-improve-sharpe"></a>
 
@@ -71,21 +67,22 @@ also trace the decisions and costs behind the figures.
 
 Start in an empty directory with Git, Python 3.12 and a POSIX shell.
 The namesake package on PyPI is an unrelated third-party project.
-This revision includes the cash comparison added after the 15 July 2026
-release.
+Keep the revision printed below with your results.
 
 ```bash
 git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
 git sparse-checkout set --no-cone '/src/' '/pyproject.toml' '/LICENSE'
-git checkout --detach 89a31f7ce2705893d5be9ab5c5fa48c9eb417af5
+git checkout --detach origin/main
+git rev-parse HEAD
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
 python -m microalpha verify --help
+python -m microalpha.rebalance --help
 ```
 
-Look for `--require-market`, `--input` and `--resample-seed` in the
-help. Then [replay the report](reproducibility.md#with-the-original-report)
-or [check it from Python](api.md). The [source and scope notes](limitations.md)
-explain which assumptions a replay cannot test.
+[Replay the report](reproducibility.md#with-the-original-report),
+[check the trading assumptions](reproducibility.md#trading-costs-and-timing)
+or [work from Python](api.md). The [source notes](limitations.md)
+explain which assumptions the historical record cannot settle.

@@ -864,3 +864,10 @@ Keep the first trades fixed when later stock quotes disappear.
 Reconcile open quantities at the end of a test, distinguish a fresh
 quote from a carried price and check the strict daily rebalance rule.
 [Reproduction and checks](agent_runs/20261230_165802_ticket-106_pending-slices/TESTS.md).
+
+## ticket-107 — Rebalancing and trading dates
+
+Charge both strategies for restoring their weights after prices move.
+Compare the two schedules over common dates. Keep the original backtest
+intact and report the sensitivity to the first year separately.
+[Results](agent_runs/20261230_185409_ticket-107_rebalancing/RESULTS.md) and [checks](agent_runs/20261230_185409_ticket-107_rebalancing/TESTS.md).

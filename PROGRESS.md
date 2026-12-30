@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+[Ticket 107](docs/agent_runs/20261230_185409_ticket-107_rebalancing/RESULTS.md)
+compares the daily volatility rule with a fixed mix after charging
+both for trading. The daily rule’s smaller drawdown survived a fresh
+start in 2018. Its return advantage did not.
+
 [Ticket 106](docs/agent_runs/20261230_165802_ticket-106_pending-slices/RESULTS.md)
 traces an oversized purchase to quotes missing later in the file.
 The engine now sizes orders at submission. The [order record](docs/architecture.md#unfilled-shares)
