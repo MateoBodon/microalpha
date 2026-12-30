@@ -1,0 +1,182 @@
+/* The Markdown file on GitHub links to the interactive edition. */
+.md-typeset #timing-online { display: none; }
+
+/* Match the return charts in the study. All bars share one scale. */
+.md-typeset .timing {
+  --loss: #934021;
+  padding: 1.15em 1.4em .65em;
+  border: 1px solid var(--rule);
+  border-radius: .42em;
+  background: #fff;
+  margin-block: 1.45em;
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset .timing fieldset {
+  border: none;
+  display: flex;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+}
+.md-typeset .timing legend {
+  font-size: .85em;
+  padding: 0 0 .5em;
+  color: var(--md-default-fg-color--light);
+  font-weight: 600;
+}
+.md-typeset .timing label { margin: 0; flex: 1; cursor: pointer; }
+.md-typeset .timing label input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.md-typeset .timing label span {
+  display: flex;
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+  font-size: .9em;
+  line-height: 1.2;
+  min-height: 44px;
+  height: 100%;
+  padding: .45em;
+  color: var(--md-primary-fg-color);
+  background: #eff4f2;
+  border: 1px solid var(--rule);
+}
+.md-typeset .timing label:first-of-type span { border-radius: .4em 0 0 .4em; }
+.md-typeset .timing label:last-of-type span { border-radius: 0 .4em .4em 0; }
+.md-typeset .timing label input:checked + span {
+  color: #fff;
+  background: var(--md-primary-fg-color);
+  border-color: var(--md-primary-fg-color);
+}
+.md-typeset .timing label input:focus-visible + span {
+  outline: 3px solid var(--loss);
+  outline-offset: 2px;
+}
+.md-typeset .timing-data {
+  position: sticky;
+  top: 2.6rem;
+  background: #fff;
+  z-index: 1;
+  padding-block: 1em;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.4;
+}
+.md-typeset :is(.timing-period, .timing-comparison) {
+  font-size: .88em;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .timing-number {
+  color: var(--target);
+  font: 1.92em/1.23 Georgia, serif;
+  letter-spacing: -.025em;
+  margin: .1em 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.md-typeset .timing-number.behind { color: var(--loss); }
+.md-typeset .timing-heading { margin-top: 1.05em; font-weight: 650; }
+.md-typeset :is(.timing-unit, .timing-hint, .timing-bottom) {
+  color: var(--md-default-fg-color--light);
+  line-height: 1.4;
+  font-size: .85em;
+}
+.md-typeset .timing-hint { margin-block: .6em .55em; }
+.md-typeset .timing-years button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.7em minmax(0, 1fr) 4em;
+  align-items: center;
+  gap: .75em;
+  border-radius: .25em;
+  text-align: start;
+  font-size: .9em;
+  min-height: 38px;
+  padding-inline: .4em;
+  color: var(--md-default-fg-color);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: 10rem;
+}
+.md-typeset .timing-years button:hover { background-color: var(--soft); }
+.md-typeset .timing-years button[aria-pressed="true"] { background: #f4eee5; }
+.md-typeset .timing-years button[aria-pressed="true"] > span:first-child { text-decoration: line-through; }
+.md-typeset .timing-years button > span:last-child { text-align: right; font-weight: 600; }
+.md-typeset .timing-track { height: 100%; position: relative; }
+.md-typeset .timing-track::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(100% * 6 / 21);
+  width: 1px;
+  background: var(--reference);
+}
+.md-typeset .timing-bar {
+  position: absolute;
+  top: calc(50% - .45em);
+  height: .9em;
+  background: var(--target);
+}
+.md-typeset .timing-bar.behind { background: var(--loss); }
+.md-typeset .timing-years button[aria-pressed="true"] .timing-bar {
+  opacity: .28;
+}
+.md-typeset .timing-bottom {
+  margin-top: .55em;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2em .8em;
+}
+.md-typeset .timing-bottom button, .md-typeset button.timing-download {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  font-weight: 600;
+  color: var(--target);
+  padding-block: .65em;
+  min-height: 44px;
+}
+.md-typeset .timing-bottom button:disabled {
+  text-decoration: none;
+  color: var(--md-default-fg-color--light);
+  cursor: default;
+  font-weight: 400;
+}
+.md-typeset .period-returns {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  font-size: .9em;
+  line-height: 1.3;
+  background: #fff;
+  border-collapse: collapse;
+}
+.md-typeset .period-returns :is(td, th) {
+  text-align: right;
+  padding: .65em;
+  border-bottom: 1px solid var(--rule);
+}
+.md-typeset .period-returns td::after { content: "%"; }
+.md-typeset .period-returns th:first-child { text-align: left; }
+.md-typeset .period-returns thead th { background: var(--soft); }
+.md-typeset .timing-download { font-size: .9em; }
+@media (any-pointer: coarse), (max-width: 34rem) {
+  .md-typeset .timing-years button, .md-typeset .timing label span,
+  .md-typeset .timing-bottom button, .md-typeset button.timing-download { min-height: 46px; }
+}
+@media (max-width: 34rem) {
+  .md-typeset .timing { padding: .85em .7em .45em; margin-inline: -.25em; }
+  .md-typeset .timing label span { font-size: .83em; }
+  .md-typeset .timing-number { font-size: clamp(1.2em, 5.6vw, 1.7em); }
+  .md-typeset .timing-comparison { font-size: .8em; }
+  .md-typeset .timing-years button { gap: .28em; padding-inline: .18em; font-size: .88em; }
+  .md-typeset .period-returns { font-size: .83em; table-layout: fixed; }
+  .md-typeset .period-returns th:first-child { width: 20%; }
+  .md-typeset .period-returns :is(td,th) { padding: .65em .18em; }
+  .md-typeset .period-returns td { white-space: nowrap; }
+}
+@media (max-height: 31rem), print {
+  .md-typeset .timing-data { position: static; }
+}
+@media print, (forced-colors: active) {
+  .md-typeset .timing-bar { border-top: .8em solid currentColor; }
+  .md-typeset .timing label input:checked + span { text-decoration: underline; }
+}

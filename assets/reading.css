@@ -1,0 +1,258 @@
+/* The guide uses local fonts. Readable numbers and labels survive without color. */
+:root, [data-md-color-scheme="default"] {
+  --md-text-font: system-ui;
+  --md-code-font: ui-monospace;
+  --md-default-fg-color: #193335;
+  --md-default-fg-color--light: #4c6266;
+  --md-primary-fg-color: #12383b;
+  --md-typeset-a-color: #006960;
+  --md-accent-fg-color: #933e18;
+  --md-default-bg-color: #fbfbf8;
+  --md-code-bg-color: #edf1ee;
+  --md-code-fg-color: #173c3f;
+  --rule: #cbd8d5;
+  --target: #00695d;
+  --reference: #627989;
+  --soft: #e3f0ec;
+}
+.md-typeset {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.md-content__inner { max-width: 46rem; margin-inline: auto; padding-inline: 1.25rem; }
+.md-typeset h1, .md-typeset h2 {
+  color: #13383b;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.md-typeset h1 {
+  border-top: .13rem solid currentColor;
+  padding-top: .49em;
+  font-size: clamp(2.2em, 3.7vw, 3em);
+  letter-spacing: -.042em;
+  margin-bottom: .5em;
+}
+.md-typeset h2 { font-size: 1.78em; letter-spacing: -.028em; }
+.md-typeset h3 { font-weight: 600; line-height: 1.32; text-wrap: balance; }
+.md-typeset p, .md-typeset li { text-wrap: pretty; }
+.md-typeset p a[href], .md-typeset li a[href], .md-typeset td a[href] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .15em;
+}
+.md-typeset :is(a, summary, button):focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 3px;
+}
+.md-typeset p:has(> a[id]:empty:only-child) { margin: 0; height: 0; }
+.md-typeset a[id]:not([href]) { scroll-margin-top: 4.5rem; }
+.md-nav__link--active { font-weight: 650; }
+.md-header { box-shadow: none; }
+.md-typeset .md-typeset__scrollwrap { margin-inline: 0; }
+.md-typeset .md-typeset__table { padding-inline: 0; width: 100%; }
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+  background: white;
+  font-size: .9em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.md-typeset table:not([class]) th {
+  min-width: 0;
+  background: var(--soft);
+  font-weight: 630;
+}
+.md-typeset table:not([class]) :is(th, td) { padding: .72em .82em; vertical-align: middle; }
+.md-typeset table:not([class]) td[style*="right"] { white-space: nowrap; }
+.md-typeset code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.md-typeset pre { margin-inline: 0; }
+.md-typeset .md-code__button { color: #496660; }
+.md-typeset .md-code__button:is(:hover, :focus-visible) { color: var(--md-accent-fg-color); }
+.md-typeset pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.56;
+  padding: 1em 2.15em 1em 1em;
+}
+.md-typeset details.cost-note {
+  margin: 1.15em 0 1.6em;
+  padding: 0;
+  border: none;
+  border-block: 1px solid var(--rule);
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 1em;
+}
+.md-typeset details.cost-note > summary {
+  display: list-item;
+  margin: 0;
+  padding: .75em 0;
+  border: 0;
+  background: none;
+  color: var(--target);
+  font-weight: 620;
+  cursor: pointer;
+}
+.md-typeset details.cost-note > summary::marker { content: "▸  "; }
+.md-typeset details.cost-note[open] > summary::marker { content: "▾  "; }
+.md-typeset details.cost-note > summary::before,
+.md-typeset details.cost-note > summary::after { display: none; }
+.md-typeset details.cost-note > summary:hover { color: var(--md-accent-fg-color); }
+.md-typeset details.cost-note > p { margin: 0 0 .9em; }
+
+/* Three portfolios measured against the same zero-to-35% scale. */
+.md-typeset :is(.risk-chart,.intervals) {
+  display: block;
+  width: 100%;
+  text-align: start;
+  margin: 1.5em 0 1.2em;
+  padding: 1.1em 1.25em;
+  background: white;
+  border-block: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+  break-inside: avoid;
+}
+.md-typeset :is(.risk-chart,.intervals) figcaption,
+.md-typeset .risk-chart p {
+  margin: 0 0 .56em;
+  padding: 0;
+  font-style: normal;
+  font-weight: 630;
+  line-height: 1.35;
+}
+.md-typeset .risk-chart p { margin-top: 1em; }
+.md-typeset :is(.risk-chart,.intervals) dl { margin: 0; font-size: .93em; }
+.md-typeset :is(.risk-chart,.intervals) dl :is(dt,dd) { margin: 0; padding: 0; font-weight: 450; }
+.md-typeset :is(.risk-chart,.intervals) .daily { color: var(--target); }
+.md-typeset :is(.risk-chart,.intervals) .daily :is(dt,dd,strong) { font-weight: 650; }
+.md-typeset .risk-chart dl > div {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr);
+  align-items: center;
+  line-height: 1.96;
+}
+.md-typeset .risk-chart dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.4em;
+  align-items: center;
+  text-align: end;
+}
+.md-typeset .risk-chart dd strong { font-weight: 500; }
+.md-typeset .risk-chart dd span {
+  height: .7em;
+  background: linear-gradient(to right, var(--reference) var(--bar), #edf1f2 var(--bar));
+}
+.md-typeset .risk-chart .daily dd span {
+  background: linear-gradient(to right, var(--target) var(--bar), #edf1f2 var(--bar));
+}
+
+/* Annualized Sharpe difference. The axis spans −0.30 to +0.50. */
+.md-typeset .intervals dl > div {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 10em;
+  grid-template-areas: "label range values";
+  align-items: center;
+  column-gap: .6em;
+  line-height: 2.6;
+}
+.md-typeset .intervals dt { grid-area: label; }
+.md-typeset .intervals dd { grid-area: values; text-align: right; }
+.md-typeset .intervals .track {
+  grid-area: range;
+  position: relative;
+  height: 100%;
+  color: var(--reference);
+}
+.md-typeset .intervals .daily .track { color: var(--target); }
+.md-typeset .intervals .track::before {
+  content: "";
+  position: absolute;
+  left: 37.5%;
+  inset-block: 0;
+  border-left: 1.5px solid #163335;
+}
+.md-typeset .intervals .track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 52.71625%;
+  width: .76em;
+  height: .76em;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translate(-50%,-50%);
+}
+.md-typeset .intervals .track span {
+  position: absolute;
+  top: 50%;
+  left: var(--left);
+  right: var(--right);
+  height: 3px;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+.md-typeset .intervals .track span::before,
+.md-typeset .intervals .track span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: .75em;
+  border-left: 2px solid;
+  transform: translateY(-50%);
+}
+.md-typeset .intervals .track span::before { left: 0; }
+.md-typeset .intervals .track span::after { right: 0; }
+.md-typeset .intervals .interval-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .28em 1.5em;
+  margin: .9em 0 0;
+  color: var(--md-default-fg-color--light);
+  font-size: .9em;
+}
+.md-typeset .interval-key br { display: none; }
+.md-typeset .interval-key span { display: inline-flex; align-items: center; gap: .48em; }
+.md-typeset .interval-key .equal::before {
+  content: "";
+  height: 1.08em;
+  margin-inline: .32em;
+  border-left: 1.5px solid #163335;
+}
+.md-typeset .interval-key .estimate::before {
+  content: "";
+  border: .38em solid var(--reference);
+  border-radius: 50%;
+}
+
+@media (max-width: 44em) {
+  .md-content__inner { padding-inline: .9rem; margin-top: .64rem; }
+  .md-typeset h1 { font-size: 2.15em; }
+  .md-typeset table:not([class]) { font-size: .84em; }
+  .md-typeset table:not([class]) :is(th, td) { padding: .68em .42em; }
+  .md-typeset pre > code { font-size: .85em; }
+  .md-typeset :is(.risk-chart,.intervals) { margin: 1.25em 0; padding: 1em .55em; }
+  .md-typeset .intervals dl > div {
+    grid-template-columns: auto auto;
+    grid-template-areas: "label values" "range range";
+    line-height: 1.7;
+    padding-top: .5em;
+  }
+  .md-typeset .intervals .track { height: 1.55em; }
+}
+@media (max-width: 25em) {
+  .md-typeset table:not([class]) :is(th, td) { padding: .64em .3em; }
+  .md-typeset table:not([class]) { font-size: .78em; }
+  .md-typeset .risk-chart dl > div { grid-template-columns: 6.25em minmax(0,1fr); }
+  .md-typeset .risk-chart dd { grid-template-columns: minmax(0,1fr) 5.1em; }
+  .md-typeset :is(.risk-chart,.intervals) dl { font-size: .88em; }
+}
+@media print, (forced-colors: active) {
+  .md-typeset .risk-chart dd span { width: var(--bar); border-block-start: .55em solid currentColor; }
+  .md-typeset .intervals .track span { border-top: 2px solid currentColor; }
+  .md-typeset .intervals .track::after { border: .38em solid currentColor; }
+}

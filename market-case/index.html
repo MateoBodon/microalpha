@@ -1,0 +1,893 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A daily volatility target compared with a fixed mix of US stocks and cash, January 2017 to September 2025.">
+      
+      
+      
+        <link rel="canonical" href="https://mateobodon.github.io/microalpha/market-case/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../reproducibility/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Risk, costs and return - Microalpha</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/reading.css">
+    
+      <link rel="stylesheet" href="../assets/timing.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-cost-of-reducing-drawdowns" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Microalpha" class="md-header__button md-logo" aria-label="Microalpha" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Microalpha
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Risk, costs and return
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Microalpha" class="md-nav__button md-logo" aria-label="Microalpha" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Microalpha
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    US market study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Risk, costs and return
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Risk, costs and return
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-ways-to-target-10-volatility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two ways to target 10% volatility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-costs-in-the-july-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading costs in the July report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-after-a-price-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading after a price move
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharpe-ratios-and-cash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe ratios and cash
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uncertainty-in-the-original-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty in the original comparison
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-and-timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source and timing
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replay the study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Account returns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources and limits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#two-ways-to-target-10-volatility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two ways to target 10% volatility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-costs-in-the-july-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading costs in the July report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-after-a-price-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading after a price move
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharpe-ratios-and-cash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe ratios and cash
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uncertainty-in-the-original-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty in the original comparison
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-and-timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source and timing
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="the-cost-of-reducing-drawdowns">The cost of reducing drawdowns<span id="how-much-did-changing-exposure-help"></span></h1>
+<p>A portfolio can soften a market decline simply by holding more cash.
+In this backtest the worst loss fell from <strong>34.22%</strong> for the US market
+to <strong>22.38%</strong> for a fixed mix of stocks and cash. Adjusting the stock
+weight each day brought the worst loss down to <strong>15.31%</strong>. The daily
+rule also earned more than the fixed mix. The <a href="../timing/">return advantage depended
+on 2017</a>, when the rule often borrowed to hold more stock.</p>
+<p>The July 2026 report covers January 2017 through September 2025.
+It charges trading costs only to the daily rule.</p>
+<table>
+<thead>
+<tr>
+<th>Portfolio</th>
+<th style="text-align: right;">Annual return</th>
+<th style="text-align: right;">Worst drawdown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily rule</td>
+<td style="text-align: right;">11.77%</td>
+<td style="text-align: right;">−15.31%</td>
+</tr>
+<tr>
+<td>Fixed mix</td>
+<td style="text-align: right;">10.67%</td>
+<td style="text-align: right;">−22.38%</td>
+</tr>
+<tr>
+<td>US market</td>
+<td style="text-align: right;">15.14%</td>
+<td style="text-align: right;">−34.22%</td>
+</tr>
+</tbody>
+</table>
+<p>Each drawdown starts at that portfolio's own running peak. The worst
+declines need not coincide. Annual volatility was 19.25% for the market,
+12.03% for the fixed mix and 11.37% for the daily rule.
+<a href="../examples/#gross-and-net-returns">Check the cost arithmetic</a>.</p>
+<p><a id="how-the-two-lower-risk-portfolios-differed"></a></p>
+<h2 id="two-ways-to-target-10-volatility">Two ways to target 10% volatility</h2>
+<p><strong>The fixed mix</strong> used the 2010–16 history to estimate annual market
+volatility at about 16%. Dividing the 10% target by that estimate gave
+a stock weight of 62.5%. The model restored that weight every day and
+held the balance in cash.</p>
+<p><strong>The daily rule</strong> repeated the calculation at each close, using the
+latest 21 market returns above cash. A sufficiently large jump in estimated
+volatility reduced the next session's exposure. In a quiet market, the rule could
+borrow to hold up to 150% in stocks. The same cap applied to the
+fixed mix.</p>
+<p>The timing matters. A price drop can change the following day's
+weight, too late to cushion the loss that prompted the cut. If prices
+rebound immediately, the portfolio participates at the lower weight.</p>
+<details class="cost-note">
+  <summary>Volatility, compounding and drawdown conventions</summary>
+  <p>Both estimates use the market’s daily return above cash. The
+  rolling estimate divides the sum of squared deviations by 21.
+  The calibration estimate divides by the number of observations
+  less one. Both multiply the daily standard deviation by √252.</p>
+  <p>The table reports realized volatility using the sample standard
+  deviation of daily total returns. Compound return raises the final
+  wealth multiple to the power 252/2,198 and subtracts one.</p>
+  <p>The replay includes opening capital in the running peak. The
+  July 2026 report started at the first close. Both conventions
+  give the same worst drawdowns here.</p>
+</details>
+
+<p><a id="who-pays-for-trading"></a>
+<a id="trading-costs"></a></p>
+<h2 id="trading-costs-in-the-july-report">Trading costs in the July report</h2>
+<p>Annual compound return fell from <strong>11.84%</strong> before costs to <strong>11.77%</strong>
+after costs. Charging five times as much lowered it to <strong>11.50%</strong>.
+That still exceeded the fixed mix's 10.67%. This sensitivity check
+keeps the weights unchanged. It cannot tell us which trades would
+have filled.</p>
+<p>The portfolio can lend or borrow at the daily risk-free rate, <code>RF</code>.
+For each session, <code>w</code> is the weight set at the previous close and
+<code>Mkt_RF</code> is the current market return above cash.</p>
+<pre><code class="language-text">gross return  = RF + w × Mkt_RF
+turnover      = |w − previous w|
+participation = turnover × $1 million / $20 billion
+cost in bp    = turnover × (0.35 + 0.50 + 10 × √participation)
+net return    = gross return − cost in bp / 10,000
+</code></pre>
+<p>The first two charges cover commission and half the bid–ask spread.
+The third models market impact using a $1 million portfolio and
+$20 billion in daily trading volume. Turnover measures changes in
+target weights and ignores how the holdings drift between closes.</p>
+<p>Annual turnover averaged 7.13 times portfolio value. Adding up the
+daily charges gives <strong>6.2 basis points per year</strong>. Compounding the
+gross and net returns separately gives a gap of <strong>6.95 basis points</strong> in
+annual return. Each charge changes the capital that earns the following returns.</p>
+<h2 id="trading-after-a-price-move">Trading after a price move</h2>
+<p>A fixed weight still takes work to maintain. Start with $50 in stock
+and $50 in cash. If the stock rises to $60 and cash stays at $50,
+a 50% target now calls for $55 of stock before fees. Counting only
+changes in the target misses the sale.</p>
+<p>The second calculation charges every portfolio for its opening trade
+and for the stock needed to restore its target after prices move.
+It uses the July report’s commission, spread and impact rates.
+On the same 2,198 dates, the daily portfolio traded <strong>7.35 times</strong>
+its value per year and the fixed mix traded <strong>0.54 times</strong>.
+Their annual charges came to 6.41 and 0.46 basis points.</p>
+<table>
+<thead>
+<tr>
+<th>After trading costs</th>
+<th style="text-align: right;">Annual return</th>
+<th style="text-align: right;">Worst drawdown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily rule</td>
+<td style="text-align: right;">11.77%</td>
+<td style="text-align: right;">−15.31%</td>
+</tr>
+<tr>
+<td>Fixed mix</td>
+<td style="text-align: right;">10.66%</td>
+<td style="text-align: right;">−22.38%</td>
+</tr>
+<tr>
+<td>Monthly rebalancing to the fixed weight</td>
+<td style="text-align: right;">10.55%</td>
+<td style="text-align: right;">−22.17%</td>
+</tr>
+<tr>
+<td>Daily rule without borrowing</td>
+<td style="text-align: right;">11.22%</td>
+<td style="text-align: right;">−14.39%</td>
+</tr>
+</tbody>
+</table>
+<p>Trading less often did little to close the gap in drawdowns.
+The monthly portfolio restored its stock weight before each month’s
+first close-to-close return and let it drift between trades. The last
+row keeps the daily rule but caps its stock allocation at 100%.
+In this period, giving up leverage reduced both the worst loss
+and the compound return.</p>
+<p>Borrowing at three percentage points above cash reduced the daily
+rule’s annual return to 11.48%. The fixed mix never borrowed.
+<a href="../timing/#waiting-one-more-session">Waiting one extra session</a>
+cut the rule's lead over the fixed mix roughly in half on the dates
+available to both schedules.</p>
+<p><a href="../reproducibility/#trading-costs-and-timing">Check how trades are financed</a></p>
+<p><a id="why-both-benchmarks-have-the-same-sharpe"></a></p>
+<h2 id="sharpe-ratios-and-cash">Sharpe ratios and cash</h2>
+<p>The fixed mix looks better than the market in the July 2026 report's
+<code>sharpe</code> field. That ratio used total returns. Cash earned interest,
+and that interest stayed in both the mean and the standard deviation.</p>
+<table>
+<thead>
+<tr>
+<th>Portfolio</th>
+<th style="text-align: right;">Total return ratio</th>
+<th style="text-align: right;">Sharpe over cash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily rule</td>
+<td style="text-align: right;">1.0362</td>
+<td style="text-align: right;">0.8275</td>
+</tr>
+<tr>
+<td>Fixed mix</td>
+<td style="text-align: right;">0.9030</td>
+<td style="text-align: right;">0.7058</td>
+</tr>
+<tr>
+<td>US market</td>
+<td style="text-align: right;">0.8290</td>
+<td style="text-align: right;">0.7058</td>
+</tr>
+</tbody>
+</table>
+<p>Subtract cash each day and the difference disappears. Let <code>x</code> be
+the market's daily return above cash. The fixed mix earns <code>w × x</code>
+above cash, where <code>w</code> is positive and constant (0.625002, rounded).
+The weight cancels.</p>
+<pre><code class="language-text">Market Sharpe = √252 × mean(x) / sample_sd(x)
+Fixed Sharpe  = √252 × w × mean(x) / (w × sample_sd(x))
+</code></pre>
+<p>That cancellation explains the tie. The daily rule’s <a href="../factors/">market exposure</a>
+varies, so its Sharpe can differ.</p>
+<p>Once the fixed mix pays to rebalance, it no longer earns a constant
+multiple of the market’s excess return. The two ratios over cash
+separate slightly, to 0.7054 for the fixed mix and 0.7057 for the
+market. The daily rule’s ratio is 0.8273. Its estimated advantage
+over the fixed mix still has a wide 95% interval, from −0.240 to
++0.479 with blocks averaging 15 sessions.</p>
+<p><a id="how-uncertain-is-the-difference"></a>
+<a id="uncertainty-in-the-sharpe-comparison"></a></p>
+<h2 id="uncertainty-in-the-original-comparison">Uncertainty in the original comparison</h2>
+<p>The daily rule’s Sharpe ratio over cash was <strong>0.122 higher</strong> than
+the ratio for either benchmark. All three confidence intervals for
+that gap extend below zero.</p>
+<p>The paired bootstrap draws blocks of consecutive trading sessions,
+using the same dates for all three portfolios. Longer blocks keep
+more of each market rally or selloff together.</p>
+<figure class="intervals" aria-label="Difference in annualized Sharpe over cash, daily target minus either benchmark">
+  <figcaption>95% intervals for the Sharpe difference by mean block length</figcaption>
+  <dl>
+    <div>
+      <dt>5 sessions</dt>
+      <dd>−0.261 to +0.474</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:4.88%;--right:3.20%"></span></dd>
+    </div>
+    <div class="daily">
+      <dt>15 sessions</dt>
+      <dd>−0.240 to +0.478</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:7.52%;--right:2.71%"></span></dd>
+    </div>
+    <div>
+      <dt>60 sessions</dt>
+      <dd>−0.215 to +0.422</dd>
+      <dd class="track" aria-hidden="true"><span style="--left:10.65%;--right:9.77%"></span></dd>
+    </div>
+  </dl>
+  <p class="interval-key"><span class="equal">Equal ratios (0)</span><br>
+  <span class="estimate">Observed gap (+0.122)</span></p>
+</figure>
+
+<p>The original selection test used a mean block length of 15 sessions.
+Each row uses a different random stream, so changes in the endpoints
+reflect both the block length and the draw of dates. The calculation
+assumes that dependence between returns is stable over time.
+<a href="../assets/replay_intervals.svg">Compare the intervals on a common scale (SVG)</a>.</p>
+<p>These intervals hold the trading rule fixed. A
+<a href="../reproducibility/#two-different-questions">separate comparison of four lookbacks</a>
+tests mean daily return against the fixed mix. It gives <code>p = 0.4665</code>.
+Neither result establishes alpha.</p>
+<p><a id="what-the-dates-mean"></a></p>
+<h2 id="source-and-timing">Source and timing</h2>
+<p>The <a href="https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_case.py">generator</a>
+attributes the snapshot to the Kenneth R. French Data Library through
+an earlier WRDS workflow. It writes the same label for any input. The
+<a href="https://github.com/MateoBodon/microalpha/blob/89a31f7ce2705893d5be9ab5c5fa48c9eb417af5/src/microalpha/market_replay.py">verifier</a>
+can compare the input with the recorded fingerprint. A match leaves
+the publisher's identity and redistribution rights unresolved.</p>
+<p>The 3,960 observations run from 4 January 2010 through 30 September 2025.
+Data through 30 December 2016 set the fixed weight and supply the
+opening history for the daily rule. The comparison starts on 3 January
+2017 and covers 2,198 sessions in one continuous account.</p>
+<p>The model assumes the factor return is available after its dated close.
+The <a href="../leakage-safety/">one-session lag</a> cannot establish when that version of the series
+was published or which price an investor could obtain. The
+<a href="../architecture/">order simulator</a> plays no part in this comparison.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/MateoBodon/microalpha" target="_blank" rel="noopener" title="Microalpha source on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/timing.js"></script>
+      
+    
+  </body>
+</html>

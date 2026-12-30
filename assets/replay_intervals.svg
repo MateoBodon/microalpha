@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 436" width="880" height="436" role="img" aria-labelledby="title detail">
+<title id="title">Difference in Sharpe over cash, January 2017 to September 2025</title>
+<desc id="detail">For the daily rule relative to the fixed mix or the US market, the annualized difference is +0.122. All three paired 95% intervals include zero. With blocks averaging 5 trading sessions, the interval runs from −0.261 to +0.474. At 15 sessions, the interval runs from −0.240 to +0.478. At 60 sessions, the interval runs from −0.215 to +0.422.</desc>
+<rect width="880" height="436" rx="14" fill="#f7f8f4"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="34" y="39" font-size="15" font-weight="700" text-anchor="start" fill="#036758">MARKET RISK     /     JAN 2017 – SEP 2025</text>
+<text x="34" y="83" font-size="32" font-weight="700" text-anchor="start" fill="#18343b">The estimated advantage could be zero</text>
+<text x="34" y="117" font-size="21" font-weight="400" text-anchor="start" fill="#48616a">Excess Sharpe difference and paired 95% intervals</text>
+<text x="34" y="163" font-size="17" font-weight="400" text-anchor="start" fill="#48616a">Mean block</text>
+<path d="M289.2 175V353" stroke="#cdd7d3" stroke-width="1.5"/>
+<text x="289.2" y="163" font-size="17" font-weight="400" text-anchor="middle" fill="#48616a">−0.2</text>
+<path d="M439.6 175V353" stroke="#18343b" stroke-width="1.5"/>
+<text x="439.6" y="163" font-size="17" font-weight="400" text-anchor="middle" fill="#48616a">0</text>
+<path d="M590.0 175V353" stroke="#cdd7d3" stroke-width="1.5"/>
+<text x="590.0" y="163" font-size="17" font-weight="400" text-anchor="middle" fill="#48616a">+0.2</text>
+<path d="M740.4 175V353" stroke="#cdd7d3" stroke-width="1.5"/>
+<text x="740.4" y="163" font-size="17" font-weight="400" text-anchor="middle" fill="#48616a">+0.4</text>
+<text x="34" y="213" font-size="19" font-weight="700" text-anchor="start" fill="#48616a">5 sessions</text>
+<path d="M243.33 206H796.34" stroke="#48616a" stroke-width="4"/>
+<path d="M243.33 197v18 M796.34 197v18" stroke="#48616a" stroke-width="3"/>
+<circle cx="531.14" cy="206" r="8" fill="#48616a" stroke="#f7f8f4" stroke-width="2"/>
+<text x="34" y="271" font-size="19" font-weight="700" text-anchor="start" fill="#036758">15 sessions</text>
+<path d="M259.22 264H799.28" stroke="#036758" stroke-width="4"/>
+<path d="M259.22 255v18 M799.28 255v18" stroke="#036758" stroke-width="3"/>
+<circle cx="531.14" cy="264" r="8" fill="#036758" stroke="#f7f8f4" stroke-width="2"/>
+<text x="34" y="329" font-size="19" font-weight="700" text-anchor="start" fill="#48616a">60 sessions</text>
+<path d="M278.05 322H756.8" stroke="#48616a" stroke-width="4"/>
+<path d="M278.05 313v18 M756.8 313v18" stroke="#48616a" stroke-width="3"/>
+<circle cx="531.14" cy="322" r="8" fill="#48616a" stroke="#f7f8f4" stroke-width="2"/>
+<text x="34" y="384" font-size="19" font-weight="400" text-anchor="start" fill="#18343b">Each point is +0.122. Both benchmarks give the same difference.</text>
+<text x="34" y="412" font-size="17" font-weight="400" text-anchor="start" fill="#48616a">1,024 paired draws per block length. The sample is unchanged.</text>
+</g></svg>

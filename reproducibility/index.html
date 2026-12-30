@@ -1,0 +1,968 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A daily volatility target compared with a fixed mix of US stocks and cash, January 2017 to September 2025.">
+      
+      
+      
+        <link rel="canonical" href="https://mateobodon.github.io/microalpha/reproducibility/">
+      
+      
+        <link rel="prev" href="../market-case/">
+      
+      
+        <link rel="next" href="../api/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Replay the study - Microalpha</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/reading.css">
+    
+      <link rel="stylesheet" href="../assets/timing.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#replaying-the-market-study" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Microalpha" class="md-header__button md-logo" aria-label="Microalpha" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Microalpha
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Replay the study
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Microalpha" class="md-nav__button md-logo" aria-label="Microalpha" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Microalpha
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    US market study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../market-case/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Risk, costs and return
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replay the study
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replay the study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-displayed-results-alone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the displayed results alone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-costs-and-timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading costs and timing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trading costs and timing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-the-daily-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From the daily report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparing-schedules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing schedules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-original-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the original report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-report-and-its-matching-input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the report and its matching input
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharpe-intervals-and-the-four-rule-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe intervals and the four-rule test
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sharpe intervals and the four-rule test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sharpe-over-cash-for-the-21-session-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe over cash for the 21-session rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mean-daily-return-across-four-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mean daily return across four rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Account returns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sources and limits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-displayed-results-alone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the displayed results alone
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trading-costs-and-timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trading costs and timing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trading costs and timing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-the-daily-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From the daily report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparing-schedules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing schedules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-original-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the original report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-the-report-and-its-matching-input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With the report and its matching input
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sharpe-intervals-and-the-four-rule-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe intervals and the four-rule test
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sharpe intervals and the four-rule test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sharpe-over-cash-for-the-21-session-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sharpe over cash for the 21-session rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mean-daily-return-across-four-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mean daily return across four rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="replaying-the-market-study">Replaying the market study<span id="check-the-market-study"></span></h1>
+<p>The numbers in the <a href="../market-case/">comparison table</a> are enough
+to check how the benchmark changes the result. To check the recorded weights and
+modeled costs, use the original report. To check the first
+position, you also need the history before January 2017.</p>
+<h2 id="with-the-displayed-results-alone">With the displayed results alone</h2>
+<p>Subtract each benchmark's annual compound return from the daily
+rule's return. Subtract its drawdown magnitude in the opposite order
+so that a smaller loss for the daily rule gives a positive difference.</p>
+<pre><code class="language-bash">python3 - &lt;&lt;'PY'
+daily_return, daily_loss = 11.77, 15.31
+for name, annual, loss in ((&quot;Fixed&quot;, 10.67, 22.38), (&quot;Market&quot;, 15.14, 34.22)):
+    print(name, f&quot;{daily_return - annual:+.2f}&quot;, f&quot;{loss - daily_loss:+.2f}&quot;)
+PY
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th style="text-align: right;">Annual return gap</th>
+<th style="text-align: right;">Reduction in worst loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed mix</td>
+<td style="text-align: right;">+1.10 points</td>
+<td style="text-align: right;">+7.07 points</td>
+</tr>
+<tr>
+<td>US market</td>
+<td style="text-align: right;">−3.37 points</td>
+<td style="text-align: right;">+18.91 points</td>
+</tr>
+</tbody>
+</table>
+<p>All four differences are in percentage points. They use rounded
+figures and each portfolio's own peak.</p>
+<p>A loss of 34.22% leaves 65.78% of peak wealth. The gain required to
+recover is the loss divided by the wealth left, <code>34.22 / 65.78</code>.
+Applying the same calculation to all three portfolios gives <strong>18.08%</strong>
+for the daily rule, <strong>28.83%</strong> for the fixed mix and <strong>52.02%</strong> for
+the market. Measuring how long recovery took requires the daily paths.</p>
+<h2 id="trading-costs-and-timing">Trading costs and timing</h2>
+<p>The <a href="https://mateobodon.github.io/microalpha/timing/#returns-for-each-part-of-the-backtest">yearly comparison</a> uses nine rows of compound returns.
+The downloadable CSV gives the returns as fractions and the session
+count for each period. It includes all years, even when one is
+excluded on screen.</p>
+<p>For a check with only those nine rows, save the CSV beside the script
+and run this with Python 3.12. The calculation compounds each portfolio
+separately and annualizes over the included sessions. It never averages
+the yearly percentage differences.</p>
+<pre><code class="language-python">import csv
+from math import prod
+
+with open(&quot;microalpha-2017-01-04-to-2025-09-30.csv&quot;) as f:
+    periods = list(csv.DictReader(f))
+
+for skip in (None, &quot;2017&quot;, &quot;2020&quot;):
+    rows = [r for r in periods if r[&quot;year&quot;] != skip]
+    n = sum(int(r[&quot;sessions&quot;]) for r in rows)
+
+    def annual(field):
+        growth = prod(1 + float(r[field]) for r in rows)
+        return 100 * (growth ** (252 / n) - 1)
+
+    base = annual(&quot;fixed_mix&quot;)
+    for field in (&quot;next_session&quot;, &quot;two_sessions_after_signal&quot;):
+        print(skip or &quot;all&quot;, field, round(annual(field) - base, 2))
+</code></pre>
+<p>With all years included, the annualized gaps are +1.04 and +0.53
+percentage points. Without 2017 they are −0.55 and −1.11.
+The chart removes the returns for the chosen dates while preserving
+the positions and charges on the other dates.</p>
+<h3 id="from-the-daily-report">From the daily report</h3>
+<p><a href="../#install-the-verifier">Install the current source</a>.
+With an authorized local copy of the July report, point <code>REPORT_DIR</code>
+to its directory. This command reads the receipt, daily ledger
+and metrics. It prints aggregate results only.</p>
+<pre><code class="language-bash">python -m microalpha.rebalance &quot;${REPORT_DIR:?Set REPORT_DIR first}&quot;
+</code></pre>
+<p>The <a href="https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/rebalance.py">calculation</a>
+recognizes two receipts for this report. A revision to the generator’s
+check for missing or infinite values changed the recorded source
+fingerprint. All nine report files are identical. The command
+identifies the receipt it read and checks the metrics and daily
+ledger against it. It uses the recorded weights,
+market and cash returns. It does not refit the signal. The fixed
+weight is 0.625002 in the report. Moving it half a unit in its last
+decimal place in either direction leaves the displayed results unchanged.</p>
+<p>Each account starts in cash and pays for its first purchase. The
+stock weight after a trade must be a fraction of what is left after
+paying the fee. Let <code>b</code> be the stock weight just before trading, <code>w</code>
+the target and <code>q</code> the absolute stock trade per dollar of opening wealth.
+If <code>c(q)</code> is the <a href="../market-case/#who-pays-for-trading">cost</a> as a fraction
+of that wealth, the trade must satisfy</p>
+<pre><code class="language-text">q = |w × (1 − c(q)) − b|
+</code></pre>
+<p>The calculation starts with no fee, updates the trade and fee together
+and checks that they agree. The stock earns the market return.
+The balance earns the cash return or pays it on borrowing, plus any
+funding premium. After the close, divide the stock value by the
+new total value to find the next starting weight. There is no final
+liquidation. This follows the <a href="https://web.stanford.edu/~boyd/papers/pdf/cvx_portfolio.pdf">self-financing constraint in section 2.5
+of Boyd and colleagues</a>.</p>
+<p>The <a href="../market-case/#trading-after-a-price-move">cost comparison</a> uses
+a fixed $1 million reference size for impact. The output also reports
+the results with size tied to current wealth, with no charge for
+entering the initial positions, with five times the trading costs,
+and with borrowing premiums of 100 and 300 basis points per year.
+The premium applies only to amounts borrowed and uses 252 sessions
+per year.</p>
+<h3 id="comparing-schedules">Comparing schedules</h3>
+<p>The timing check begins one session later so that both schedules
+have a recorded target. It starts each account in cash again on that
+date. The <code>timing</code> section contains the returns by period and a separate
+<code>fresh_start</code> result with a new opening trade at the close preceding
+the first return of 2018.
+For the first year, <code>opening_year</code> reports stock exposure and the
+effect of limiting the rule to the cash available.</p>
+<p>The intervals for the annual return gaps use the <a href="#sharpe-over-cash-for-the-21-session-rule">same resampling method</a>
+as the Sharpe comparison, applied to the shorter common history.
+Each draw compounds the three realized paths over the same sampled
+dates. Each return keeps its original position. The exercise does not repeat the
+search for a strategy.</p>
+<h2 id="with-the-original-report">With the original report</h2>
+<p><a href="../#install-the-verifier">Install the verifier</a> and set
+<code>REPORT_DIR</code> to the directory holding your complete v1 report,
+including <code>receipt.json</code>. Use only files you have permission to
+process and keep them outside the source tree.</p>
+<pre><code class="language-bash">python -m microalpha verify &quot;${REPORT_DIR:?Set REPORT_DIR first}&quot; --require-market
+</code></pre>
+<p>The expected <code>verification_scope</code> is <code>market_replay</code>. The <a href="../audit-lab/">receipt check</a>
+compares file hashes. Requiring a market replay also checks dates,
+weights, individual costs, five performance summaries and nine calendar
+periods, including the partial year in 2025.</p>
+<p>The first 20 rows lack enough history to estimate 21-session
+volatility from the report alone. Applying the weight one session
+later requires another row. The turnover calculation needs two
+consecutive positions.</p>
+<table>
+<thead>
+<tr>
+<th>Independent check</th>
+<th style="text-align: right;">Report alone</th>
+<th style="text-align: right;">With source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily observations</td>
+<td style="text-align: right;">2,198</td>
+<td style="text-align: right;">2,198</td>
+</tr>
+<tr>
+<td>Rolling decisions</td>
+<td style="text-align: right;">2,178</td>
+<td style="text-align: right;">2,198</td>
+</tr>
+<tr>
+<td>Positions for the next session</td>
+<td style="text-align: right;">2,177</td>
+<td style="text-align: right;">2,198</td>
+</tr>
+<tr>
+<td>Changes in position</td>
+<td style="text-align: right;">2,176</td>
+<td style="text-align: right;">2,198</td>
+</tr>
+</tbody>
+</table>
+<p>These counts describe which calculations can be reconstructed from
+the supplied history. They do not count statistically independent trials.</p>
+<h2 id="with-the-report-and-its-matching-input">With the report and its matching input</h2>
+<p>Set <code>INPUT_CSV</code> to the original factor snapshot. The verifier compares
+its bytes with the digest recorded in the report. Even a change in row
+order or line endings can break the match. Preserve the entire UTF-8
+file. It includes <code>date</code>, <code>Mkt_RF</code> and <code>RF</code> with returns in decimal
+units.</p>
+<pre><code class="language-bash">python -m microalpha verify &quot;${REPORT_DIR:?Set REPORT_DIR first}&quot; --require-market \
+  --input &quot;${INPUT_CSV:?Set INPUT_CSV first}&quot; --resample-seed 20260715
+</code></pre>
+<p>For this study, <code>source_replayed</code> and <code>declared_reference_digest</code>
+inside <code>replay</code> should both be true. The original source covers the
+2010–16 calibration, the position carried into January 2017 and all
+four candidate rules.</p>
+<p>The receipt omits the original seed. Using the generator's default,
+<strong>20260715</strong>, reproduces all 1,999 selection maxima in order. Of these,
+932 met or exceeded the observed score. Agreement shows that this seed
+works. It cannot recover the original choice with certainty.</p>
+<p>The generator uses the seed plus one for 999 additional draws. The
+replay checks all four endpoints of the original intervals for the
+daily rule's annual compound return and total-return ratio. These
+intervals concern the daily rule alone.</p>
+<p>If you have the input alone, <a href="../api/#with-the-original-input-alone">rebuild a temporary report</a>.
+You can compare that calculation with the published figures, but
+you cannot verify the contents of a missing file.</p>
+<p><a id="two-different-questions"></a></p>
+<h2 id="sharpe-intervals-and-the-four-rule-test">Sharpe intervals and the four-rule test</h2>
+<h3 id="sharpe-over-cash-for-the-21-session-rule">Sharpe over cash for the 21-session rule</h3>
+<p>The <a href="../market-case/#how-uncertain-is-the-difference">paired intervals</a>
+measure uncertainty in a difference between Sharpe ratios. They keep
+the 21-session rule fixed. A stationary bootstrap samples blocks from
+the three realized return series, using the same dates for all three.
+This keeps the portfolios exposed to the same market shocks.</p>
+<p>Each draw starts at a random session. Continue to the next session,
+wrapping around at the end, or restart at random with probability
+<code>1 / mean block length</code>. For each block setting of 5, 15 and 60
+sessions, take the 2.5th and 97.5th percentiles of 1,024 differences
+in Sharpe. The replay seeds each stream with
+<code>[20260715, mean block length]</code>.</p>
+<h3 id="mean-daily-return-across-four-rules">Mean daily return across four rules</h3>
+<p>The July report also compared 21, 42, 63 and 126 sessions against the
+fixed mix. Each day's difference is the rule's return after modeled
+costs minus the fixed mix's return. Divide the mean difference by its
+sample standard deviation and multiply by the square root of the
+sample size.</p>
+<p>The 21-session rule had the highest score, <strong>0.405</strong>. To judge that
+score against the full set of choices, subtract each rule's mean
+difference before resampling. Use common dates across the four rules
+and blocks averaging 15 sessions. For each draw, recompute the four
+scores and keep the largest, with a floor of zero.</p>
+<p>Add one to both the exceedance count and the number of draws. The
+adjusted p-value is <code>(932 + 1) / (1999 + 1) = 0.4665</code>.
+This adjustment covers the four specified rules. It cannot account
+for other choices a researcher might have tried.</p>
+<p>The generator counts ties before rounding. A printed zero can hide
+a small positive score. If the report permits several exceedance
+counts, the verifier returns bounds. Check <code>skipped_checks</code> and
+<code>outside_scope</code> even after a pass.</p>
+<p><a id="rebuild-the-rolling-accounts"></a></p>
+<p>The separate <a href="../architecture/">rolling simulator</a> restarts its accounts.
+Its training draws belong to individual windows and cannot be pooled
+to repeat either test above.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/MateoBodon/microalpha" target="_blank" rel="noopener" title="Microalpha source on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/timing.js"></script>
+      
+    
+  </body>
+</html>
