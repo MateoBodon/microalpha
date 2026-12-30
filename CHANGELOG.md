@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Stock price files
+
+- The CSV readers reject missing, repeated or decreasing timestamps
+  before replay. Supply timestamps without time zones on a common
+  clock and list each symbol only once. Earlier versions could
+  skip observations or [read a future price](docs/leakage-safety.md#prices-in-file-order).
+
 ### Market study
 
 - The [Sharpe comparison](docs/market-case.md#how-uncertain-is-the-difference)

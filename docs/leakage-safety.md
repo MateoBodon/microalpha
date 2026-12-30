@@ -1,15 +1,45 @@
-# Decision dates and data availability<span id="which-date-governed-the-decision"></span>
+# Decision timing<span id="decision-dates-and-data-availability"></span><span id="which-date-governed-the-decision"></span>
 
-The first return in the [market study](market-case.md#what-the-dates-mean)
-is dated **3 January 2017**. Its stock weight comes from the close on
-**30 December 2016**, the preceding session. Looking up the previous
-calendar day would miss that decision. Using the 3 January return to
-set its own weight would let the rule see the result in advance.
+The [market study](market-case.md#what-the-dates-mean) uses returns
+through the close on **30 December 2016** to set the stock allocation
+for **3 January 2017**, the next trading day. If the rule used the 3 January return
+to set that weight, it would already know the outcome.
 
-The model assumes the 30 December factor return was available after
-that close. A later correction to a December value could also change
-the January position in a reconstruction. Testing what an investor
-knew requires the original release times and values.
+The model assumes an investor could see the 30 December factor return
+after the close. To check that assumption we would need the original
+release time and value. Even a later correction dated 30 December
+could change the January position in a replay.
+
+## Prices in file order
+
+A simulator can deliver events in the right order and still give a
+strategy tomorrow’s price. In earlier versions, the single-stock CSV
+reader sorted the events it sent to the strategy. When the strategy
+asked for the last two prices, the reader searched the file in its
+original order. A later quote could slip into that history and change
+an earlier order. The multi-stock reader could skip a quote when it
+merged unsorted files.
+
+The [CSV readers](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/data.py)
+now check the whole file before selecting dates. For each symbol,
+supply a `close` column and put the timestamp in the first column.
+List each symbol once. Within a file every row needs a timestamp
+later than the one above it. Two stocks can share the same timestamp.
+
+Write the timestamps without time zone offsets. For intraday quotes,
+convert every file to a common clock before removing the offsets.
+Otherwise two trades an hour apart could appear simultaneous.
+
+If the reader rejects a file, check the original timestamps and the
+meaning of any repeated row. Two prices stamped with the same date
+might be separate trades or a correction. Keeping the last row could
+introduce a revision that was unavailable at the decision time.
+
+The [regression test](https://github.com/MateoBodon/microalpha/blob/main/tests/test_csv_ordering.py)
+changes a later quote and checks the earlier order and fill. It also
+checks the price history and the next available execution time.
+The market study uses a [separate factor reader](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/market_case.py)
+that sorts dates and rejects duplicates.
 
 ## Stock selection and fills
 

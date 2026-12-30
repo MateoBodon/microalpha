@@ -849,3 +849,11 @@ Give the downloadable chart a description that includes the estimate
 and each range. Preserve the published numbers and compare the chart
 with both saved replay summaries.
 [Checks](agent_runs/20261229_223109_ticket-104_sharpe-intervals/TESTS.md).
+
+## ticket-105 — Stock prices in chronological order
+
+Reject malformed CSV calendars before replay. Check that changing a
+future quote cannot change an earlier price history, decision or fill.
+Preserve the strict daily calendar rules and distinguish the stock
+simulator from the market study.
+[Reproduction and checks](agent_runs/20261230_152800_ticket-105_csv-order/TESTS.md).

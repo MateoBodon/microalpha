@@ -1,0 +1,69 @@
+{
+  "run_name": "20261230_152800_ticket-105_csv-order",
+  "ticket_id": "ticket-105",
+  "git_sha_before": "6b159b7ff4a1a83806ec9672561c03c749eb8b01",
+  "git_sha_after": "6b159b7ff4a1a83806ec9672561c03c749eb8b01",
+  "branch": "feat/ticket-105-csv-order",
+  "branch_name": "feat/ticket-105-csv-order",
+  "timestamp_local": "2026-12-30T10:28:00-05:00",
+  "started_at_utc": "2026-12-30T15:28:00Z",
+  "finished_at_utc": "2026-12-30T16:12:18Z",
+  "env": {
+    "os": "macOS",
+    "python": "3.12.2",
+    "pip_freeze_hash": null,
+    "notes": "Codex implemented the calendar checks, tests and documentation. Both Git fields record the checkout during local testing, before commit. The working files are identified by test_file_sha256. Only regression inputs were used to test the change."
+  },
+  "data": {
+    "mode": "sample",
+    "dataset_id": "csv-calendar-regression",
+    "wrds_data_root": "",
+    "license_notes": "No licensed input loaded or committed."
+  },
+  "config": {
+    "config_paths": [
+      "mkdocs.yml"
+    ],
+    "config_hashes": {
+      "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+    }
+  },
+  "artifacts": {
+    "artifact_dirs": [],
+    "reports": [
+      "docs/leakage-safety.md",
+      "docs/architecture.md",
+      "docs/flagship_momentum_wrds.md",
+      "tests/test_csv_ordering.py",
+      "src/microalpha/data.py"
+    ]
+  },
+  "web_research": {
+    "enabled": false,
+    "sources": []
+  },
+  "host_env_notes": "Codex implemented the calendar checks, tests and documentation. Both Git fields record the checkout during local testing, before commit. The working files are identified by test_file_sha256. Only regression inputs were used to test the change.",
+  "dataset_id": "csv-calendar-regression",
+  "config_paths": [
+    "mkdocs.yml"
+  ],
+  "config_sha256": {
+    "mkdocs.yml": "c3d929cc6f37cefd410b3b89f17b339e197b8ee2717d15c9357a76283ec00868"
+  },
+  "artifact_paths": [],
+  "report_paths": [
+    "docs/leakage-safety.md",
+    "docs/architecture.md",
+    "docs/flagship_momentum_wrds.md",
+    "tests/test_csv_ordering.py",
+    "src/microalpha/data.py"
+  ],
+  "web_sources": [],
+  "test_file_sha256": {
+    "docs/leakage-safety.md": "6fc4c850ad067c21b982cef44818c71b052452b21850ead104a35031cf645ad0",
+    "docs/architecture.md": "745898495075aca1b394bdaf6ef35fe706db5f6c1749c16fcd3d3be3daf7480b",
+    "docs/flagship_momentum_wrds.md": "92e895bcc670a352594c6f1afac43307cf5a5f2d66d0bb3d28cc22e51c2d808c",
+    "tests/test_csv_ordering.py": "ef51f5dea2b7e35e2b57bf6d99e819e5308957c6081ca31bbf9bd64a58e5d5c2",
+    "src/microalpha/data.py": "676213c819a5db632e4373429f436202ce3e33c362c1b3b8e1bbd083a78e6bd3"
+  }
+}
