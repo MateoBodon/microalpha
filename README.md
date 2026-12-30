@@ -1,15 +1,15 @@
 # Microalpha
 
-Microalpha compares two ways to limit the risk of holding US stocks.
-One sets the stock allocation once and keeps the rest in cash. The
-other estimates market volatility at each close and adjusts the next
-day’s exposure.
+Microalpha tests how much protection a daily volatility target added
+beyond holding some cash. In a backtest from January 2017 through
+September 2025, the worst drawdown was **34.22%** for US stocks,
+**22.38%** for a fixed mix of stocks and cash and **15.31%** for
+the portfolio that adjusted its stock exposure each day.
 
-From January 2017 through September 2025, a daily volatility target
-earned **11.77% a year** after modeled trading costs. That put it
-**1.10 percentage points ahead** of the fixed mix and **3.37 points
-behind** the full market. The daily rule had the smallest drawdown.
-The evidence for a lasting advantage is weak.
+After modeled trading costs, the daily rule returned **1.10 percentage
+points more per year** than the fixed mix. It trailed the full market
+by **3.37 points**. The evidence for a lasting advantage over the fixed
+mix is weak.
 
 [Read the market study](https://mateobodon.github.io/microalpha/) ·
 [Check the calculations](docs/reproducibility.md) ·
@@ -20,7 +20,7 @@ The evidence for a lasting advantage is weak.
 Both lower-risk portfolios aimed for 10% annual volatility. The daily
 rule used the previous 21 sessions to set each day's market weight.
 The fixed mix kept **62.5%** in stocks and the rest in cash, based on
-volatility over 2010–16. The backtest charged only the daily rule for
+market volatility over 2010–16. The backtest charged only the daily rule for
 commissions, spreads and market impact.
 
 **Annual compound return**<br>
@@ -93,13 +93,21 @@ follow the [replay instructions](docs/reproducibility.md).
 
 ## Simulating orders and fills
 
-The market study uses factor returns directly. A separate event
-simulator tracks orders and fills. Its later revisions
-[link independently funded test accounts](docs/architecture.md)
-without treating a new deposit as profit. Those repairs postdate the
-verifier revision above. Exclude `artifacts/sample_flagship` and
-`artifacts/sample_wfv` from performance comparisons. Their earlier
-reports can contain timing, membership and account errors.
+The market study reads factor returns directly. For individual stocks,
+a separate simulator sends prices to a strategy and fills its orders.
+
+For stock simulations, repeat the installation in a fresh directory.
+Replace the checkout line with `git checkout --detach origin/main`.
+Record the revision with `git rev-parse HEAD`.
+
+The verifier revision above predates two corrections to the simulator.
+An out-of-order CSV could let a strategy [see a future price](docs/leakage-safety.md#prices-in-file-order)
+even while its clock moved forward. A new deposit between tests could
+also [look like a trading gain](docs/architecture.md#link-returns-across-accounts).
+
+Exclude `artifacts/sample_flagship`, `artifacts/sample_wfv` and
+`artifacts/sample_wfv_holdout` from performance comparisons. Those
+reports predate checks on prices, stock selection and account balances.
 
 The [MIT license](LICENSE) covers the code. Data providers set their own
 terms. Codex implemented and tested the replay and simulator repairs

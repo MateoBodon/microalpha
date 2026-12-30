@@ -27,6 +27,20 @@ docs/market-case.md to check ledger semantics and cash-relative ratios.
 
 A pass is conditional on the listed checks. Inspect skipped_checks and outside_scope in the CLI output. The replay bounds quantization errors and cannot establish the authenticity of the supplied files. A printed zero can mask a positive selection score. Optional resampling needs the original input and an explicit seed assumption. The v1 receipt omits that seed. Without the input, signed statistics are only claims in the supplied files. Use the source to check those signs and distinguish candidates that tie at displayed precision.
 
+## Ordering of stock prices
+
+On [6b159b7](https://github.com/MateoBodon/microalpha/blob/6b159b7ff4a1a83806ec9672561c03c749eb8b01/src/microalpha/data.py)
+an event clock could move forward even as a history lookup read a
+future price. File order controlled the history and some execution
+dates. Loading now rejects missing, repeated and decreasing timestamps
+and a repeated symbol name. Time zones must be resolved before export.
+
+For an older run, confirm the [original file order](../docs/leakage-safety.md#prices-in-file-order)
+and the source’s publication times before relying on a fill. A revised
+price can have an old date. The checks cannot establish which vintage
+of a quote was available. The strict daily panel already checked
+time order. The market study reads factors through a separate path.
+
 ## Historical rolling output
 
 Keep the saved rolling reports out of performance comparisons. Their dates

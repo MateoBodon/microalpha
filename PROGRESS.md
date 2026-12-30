@@ -1,5 +1,13 @@
 # Progress Log
 
+## 2026-12-30
+
+[Ticket 105](docs/agent_runs/20261230_152800_ticket-105_csv-order/RESULTS.md)
+traces a simulated fill to a price that should have been unavailable.
+Both CSV readers now validate time order before slicing a file or
+delivering events. The [decision guide](docs/leakage-safety.md)
+describes which historical simulations need a fresh check.
+
 ## 2026-12-29
 
 [Ticket 104](docs/agent_runs/20261229_223109_ticket-104_sharpe-intervals/RESULTS.md)

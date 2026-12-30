@@ -17,6 +17,18 @@ class DataHandler:
     Base class for data handlers.
     """
 
+    @staticmethod
+    def _validate_times(dates: pd.DatetimeIndex, path: Path) -> None:
+        """All views of one symbol must share a single chronological index."""
+        if dates.tz is not None:
+            raise ValueError(f"{path} requires timezone-naive timestamps.")
+        if dates.hasnans:
+            raise ValueError(f"Missing timestamp in {path}.")
+        if not dates.is_monotonic_increasing:
+            raise ValueError(f"Timestamps must be strictly increasing in {path}.")
+        if not dates.is_unique:
+            raise ValueError(f"Duplicate timestamp in {path}.")
+
     def stream(self) -> Iterator[MarketEvent]:
         raise NotImplementedError("stream() must be implemented")
 
@@ -27,6 +39,12 @@ class DataHandler:
 
 
 class CsvDataHandler(DataHandler):
+    """Read one symbol in strictly increasing time order.
+
+    Use unique, timezone-naive timestamps on the simulator's common clock.
+    Validation precedes any date slicing or event delivery.
+    """
+
     def __init__(self, csv_dir: Path, symbol: str, mode: str = "exact"):
         self.csv_dir = csv_dir
         self.symbol = symbol
@@ -49,7 +67,10 @@ class CsvDataHandler(DataHandler):
         if "close" not in df.columns:
             raise ValueError(f"Expected 'close' column in {self.file_path}")
         if not isinstance(df.index, pd.DatetimeIndex):
-            raise TypeError("CSV index must be datetimes (parsed via parse_dates=True)")
+            raise TypeError(
+                f"CSV index must be datetimes without time zones in {self.file_path}."
+            )
+        self._validate_times(df.index, self.file_path)
         return df
 
     def set_date_range(self, start_date, end_date):
@@ -67,7 +88,7 @@ class CsvDataHandler(DataHandler):
         if self.data is None:
             return
 
-        for row in self.data.sort_index().itertuples():
+        for row in self.data.itertuples():
             ts_int = self._to_int_timestamp(row.Index)
             volume = float(getattr(row, "volume", 0.0))
             price = cast(float, row.close)
@@ -158,13 +179,16 @@ class CsvDataHandler(DataHandler):
 class MultiCsvDataHandler(DataHandler):
     """Multi-asset CSV handler that synchronises events across symbols.
 
-    Streams `MarketEvent`s sorted by timestamp across all symbols. Each CSV is
-    expected at `<csv_dir>/<symbol>.csv` with a datetime index and a `close` column.
+    Supply each symbol once. Each `<csv_dir>/<symbol>.csv` file needs a
+    `close` column and strictly increasing timezone-naive timestamps on a
+    common clock. Different symbols can share an event time.
     """
 
     def __init__(self, csv_dir: Path, symbols: Sequence[str], mode: str = "ffill"):
         self.csv_dir = csv_dir
         self.symbols = list(symbols)
+        if len(self.symbols) != len(set(self.symbols)):
+            raise ValueError("List each CSV symbol only once.")
         self.mode = mode
         self.full_frames: Dict[str, Optional[pd.DataFrame]] = {
             s: self._load_single(s) for s in self.symbols
@@ -185,7 +209,10 @@ class MultiCsvDataHandler(DataHandler):
         if "close" not in df.columns:
             raise ValueError(f"Expected 'close' column in {path}")
         if not isinstance(df.index, pd.DatetimeIndex):
-            raise TypeError("CSV index must be datetimes (parsed via parse_dates=True)")
+            raise TypeError(
+                f"CSV index must be datetimes without time zones in {path}."
+            )
+        self._validate_times(df.index, path)
         return df
 
     def set_date_range(self, start_date, end_date) -> None:
@@ -331,22 +358,24 @@ class StrictDailyPanel(MultiCsvDataHandler):
     common calendar once, before any selection, warmup or test slicing.
     """
 
+    @staticmethod
+    def _validate_times(dates: pd.DatetimeIndex, path: Path) -> None:
+        if (
+            dates.tz is not None
+            or dates.hasnans
+            or not dates.is_normalized
+            or not dates.is_unique
+            or not dates.is_monotonic_increasing
+        ):
+            raise ValueError(f"Invalid daily panel dates for {path.stem}.")
+
     def __init__(self, csv_dir: Path, symbols: Sequence[str]):
         super().__init__(csv_dir, daily_panel_symbols(symbols), mode="exact")
-        calendar: pd.DatetimeIndex | None = None
+        calendar: pd.Index | None = None
         for name, frame in self.full_frames.items():
             if frame is None:
                 raise ValueError(f"Empty daily panel file for {name}.")
             dates = frame.index
-            if (
-                not isinstance(dates, pd.DatetimeIndex)
-                or dates.tz is not None
-                or dates.hasnans
-                or not dates.is_normalized
-                or not dates.is_unique
-                or not dates.is_monotonic_increasing
-            ):
-                raise ValueError(f"Invalid daily panel dates for {name}.")
             if calendar is not None and not dates.equals(calendar):
                 raise ValueError(f"Daily panel calendar mismatch for {name}.")
             calendar = dates

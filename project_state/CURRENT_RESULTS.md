@@ -9,6 +9,25 @@ commands:
 
 # Current Results
 
+## Stock simulations that need a calendar check
+
+The sample runs below used an earlier CSV reader. Its event stream
+could disagree with the prices a strategy saw or skip quotes entirely.
+Exclude `artifacts/sample_flagship`, `artifacts/sample_wfv` and
+`artifacts/sample_wfv_holdout` from performance comparisons.
+
+The historical December and January stock simulations also used
+the multi-stock reader. The exporter ordered rows by ticker and date,
+but the evidence here does not establish uniqueness in the original
+inputs. The July stock report alone does not identify the reader
+for every run. Keep the original rejections in place and leave the
+2023–25 confirmation period sealed. This repair did not rerun
+simulations on licensed records.
+
+The [market study](../docs/market-case.md) uses a separate factor
+reader and retains its reported figures. Its original release times
+and data vintage remain unresolved.
+
 ## Seven synthetic test accounts
 
 The [rolling example](../docs/rolling-accounts.md) uses 315 distinct

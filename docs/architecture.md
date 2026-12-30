@@ -33,6 +33,12 @@ transition costs unresolved.
 
 ## Trace one decision
 
+Start with the [price history](leakage-safety.md#prices-in-file-order).
+With forward filling, the simulator can mark a holding using its
+last known price when a different stock trades. For a delayed fill,
+the CSV reader looks for the next timestamp in the ordered file for
+the stock being traded.
+
 1. **Check the information set.** Compare the membership snapshot,
    the last price used to rank securities and the decision timestamp.
    A month-end label can describe a period even if the decision came
