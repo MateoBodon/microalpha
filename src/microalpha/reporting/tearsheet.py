@@ -9,9 +9,6 @@ from typing import Mapping, Sequence
 
 import numpy as np
 import pandas as pd
-from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
-from matplotlib.figure import Figure
-from matplotlib.ticker import MaxNLocator, PercentFormatter, StrMethodFormatter
 
 from ..manifest import load_manifest
 
@@ -130,6 +127,11 @@ def render_tearsheet(
             metrics["final_equity"], equity.iloc[-1], atol=1e-7, rtol=1e-12
         ):
             raise ValueError("Final equity does not match the ledger.")
+    # Font discovery belongs to plotting, even on a cold CLI start.
+    from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+    from matplotlib.figure import Figure
+    from matplotlib.ticker import MaxNLocator, PercentFormatter, StrMethodFormatter
+
     opening = float(info.get("opening_cash", equity.iloc[0]))
     high = equity.cummax().clip(lower=opening)
     drawdown = equity / high - 1

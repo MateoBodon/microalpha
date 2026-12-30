@@ -16,7 +16,7 @@ import re
 import statistics
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import numpy as np
 import pandas as pd
@@ -84,20 +84,24 @@ def _ratio(x: np.ndarray) -> np.ndarray:
     )
 
 
+def _paired_indices(n: int, length: int) -> Iterator[np.ndarray]:
+    """Yield the verifier's circular stationary blocks in the original draw order."""
+    rng = np.random.default_rng([20260715, length])
+    columns = np.arange(n)
+    for _ in range(32):
+        starts = rng.random((32, n)) < (1.0 / length)
+        starts[:, 0] = True
+        last = np.maximum.accumulate(np.where(starts, columns, 0), axis=1)
+        origin = rng.integers(n, size=(32, n))
+        yield (np.take_along_axis(origin, last, axis=1) + columns - last) % n
+
+
 def _paired_intervals(excess: np.ndarray) -> dict[str, Any]:
     """Circular stationary bootstrap. One index path per draw for all columns."""
-    n = len(excess)
     report = {}
     for length in (5, 15, 60):
-        rng = np.random.default_rng([20260715, length])
-        columns = np.arange(n)
         draws = []
-        for _ in range(32):
-            starts = rng.random((32, n)) < (1.0 / length)
-            starts[:, 0] = True
-            last = np.maximum.accumulate(np.where(starts, columns, 0), axis=1)
-            origin = rng.integers(n, size=(32, n))
-            indices = (np.take_along_axis(origin, last, axis=1) + columns - last) % n
+        for indices in _paired_indices(len(excess), length):
             ratios = _ratio(excess[indices])
             draws.append(ratios[:, :1] - ratios[:, 1:])
         delta = np.concatenate(draws)

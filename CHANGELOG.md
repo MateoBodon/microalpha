@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Volatility targeting and the cost of rebalancing
+
+- [Compare two trading schedules](docs/timing.md) on the same dates
+  and see how much each year contributed to the return gap.
+- [Charge both portfolios](docs/market-case.md#trading-after-a-price-move)
+  for the trades needed to restore their weights. The smaller drawdown
+  persisted. Starting in 2018 reversed the return comparison.
+- [Reproduce the calculations](docs/reproducibility.md#trading-costs-and-timing)
+  from annual summaries or an authorized copy of the July 2026 report.
+- The verifier can now run without building a font cache on first use.
+  Matplotlib loads when a report needs a chart.
+
 ### Orders across multiple quotes
 
 - The engine fixes the quantities when an order arrives and waits for

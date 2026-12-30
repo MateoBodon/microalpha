@@ -15,11 +15,12 @@ operations keeps a return from setting its own weight. It cannot
 tell us when an investor first saw this version of the data or
 whether an order placed then could earn the full next return.
 
-The daily rule can borrow at the risk-free rate. Its costs depend on
-assumed trading volume, portfolio size and changes in target weights.
-The benchmarks trade for free. Actual financing costs, price moves
-and fills could change the comparison. The study measures neither
-venue capacity nor the tradability of individual stocks.
+In the July report, the benchmarks trade for free and the rule
+borrows at the cash rate. A [second calculation](market-case.md#trading-after-a-price-move)
+charges every portfolio for rebalancing and tests higher borrowing
+rates. [Applying each target one session later](timing.md#waiting-one-more-session)
+tests sensitivity to timing. None of these calculations measures
+actual fills, financing terms or market capacity.
 
 <a id="is-this-new-evidence-about-a-strategy"></a>
 
@@ -27,7 +28,9 @@ venue capacity nor the tradability of individual stocks.
 
 The cash comparison uses the same January 2017 to September 2025
 history as the original study. Subtracting cash changes the meaning
-of the ratio without adding any observations.
+of the ratio without adding any observations. The later cost and
+timing checks reuse those returns. The January 2018 start was chosen
+after inspecting the results for each year.
 
 The [paired intervals](market-case.md#how-uncertain-is-the-difference)
 measure Sharpe uncertainty for a fixed rule. The
@@ -69,4 +72,5 @@ WRDS workflow. Its source labels are fixed in the generator.
 
 Codex implemented and tested the market replay and the simulator
 repairs, checked the estimates against the original definitions and
-prepared this guide.
+calculated the cost and timing comparisons. Codex also built the
+interactive guide.

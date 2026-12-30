@@ -4,6 +4,14 @@
 - `make export-wrds` requires local credentials with owner-only access and a connection to WRDS.
 - Large data directories (`data_sp500/`, `data_sp500_enriched/`) are present; avoid deep parsing in automation.
 
+## Timing in the market comparison
+
+The July report charges for changes in the daily target and leaves the
+fixed portfolio’s trades free. The [rebalancing comparison](../docs/market-case.md#trading-after-a-price-move)
+prices both sets of trades. It also [delays each signal](../docs/timing.md)
+by one more session. The report cannot establish when the signal
+reached a trader or which prices were available for execution.
+
 ## Execution timing
 
 The [earlier simulator](../docs/agent_runs/20261230_165802_ticket-106_pending-slices/RESULTS.md)

@@ -1,45 +1,50 @@
 # Microalpha
 
-Microalpha tests how much protection a daily volatility target added
-beyond holding some cash. In a backtest from January 2017 through
-September 2025, the worst drawdown was **34.22%** for US stocks,
-**22.38%** for a fixed mix of stocks and cash and **15.31%** for
-the portfolio that adjusted its stock exposure each day.
+Microalpha compares two ways to limit losses in US stocks. One
+portfolio adjusts its stock holdings each day as volatility changes.
+The other keeps 62.5% in stocks and the rest in cash.
 
-After modeled trading costs, the daily rule returned **1.10 percentage
-points more per year** than the fixed mix. It trailed the full market
-by **3.37 points**. The evidence for a lasting advantage over the fixed
-mix is weak.
+From January 2017 through September 2025, the daily rule lost **15.31%**
+in its worst drawdown. The fixed mix lost **22.38%** and the full market
+lost **34.22%**. Charging both portfolios to rebalance hardly changed
+that gap. Starting a year later changed which one earned more.
 
-[Read the market study](https://mateobodon.github.io/microalpha/) ·
-[Check the calculations](docs/reproducibility.md) ·
-[Python examples](docs/api.md)
+[Explore the yearly returns](https://mateobodon.github.io/microalpha/timing/) ·
+[Read the study](https://mateobodon.github.io/microalpha/) ·
+[Check the calculations](docs/reproducibility.md)
 
-## How the portfolios compared
+## The first year
 
-Both lower-risk portfolios aimed for 10% annual volatility. The daily
-rule used the previous 21 sessions to set each day's market weight.
-The fixed mix kept **62.5%** in stocks and the rest in cash, based on
-market volatility over 2010–16. The backtest charged only the daily rule for
-commissions, spreads and market impact.
+The daily rule used the previous 21 sessions to decide how much stock
+to hold. From January 4 through the end of 2017, its stock position
+exceeded the portfolio’s value on 246 of 250 trading days. With
+borrowing allowed, the rule gained **26.74%**. Without it, the rule
+gained **20.30%**. The fixed mix gained 12.33%.
 
-**Annual compound return**<br>
-Daily 11.77% · Fixed 10.67% · Market 15.14%
+Leave out 2017 and the annual return advantage disappears. Leaving out
+any other single year preserves it. When both accounts started in cash
+before the first return of 2018, the daily rule earned **9.82% a year**
+through September 2025. The fixed mix earned **10.37%**.
+The daily rule still had the smaller drawdown.
+The [timing study](docs/timing.md) explains why the later start is a
+sensitivity check on the same history.
 
-**Worst drawdown**<br>
-Daily −15.31% · Fixed −22.38% · Market −34.22%
+## The original comparison
 
-**Annualized volatility**<br>
-Daily 11.37% · Fixed 12.03% · Market 19.25%
+Both portfolios aimed for 10% annual volatility. The fixed weight came
+from market volatility over 2010–16. The July 2026 report charged only
+the daily rule for changes in its target. These are the results over
+all 2,198 sessions, starting one session before the timing comparison.
 
-**Sharpe ratio over cash**<br>
-Daily 0.8275 · Fixed 0.7058 · Market 0.7058
+| Portfolio | Annual return | Worst drawdown | Sharpe over cash |
+| --- | ---: | ---: | ---: |
+| Daily rule | 11.77% | −15.31% | 0.8275 |
+| Fixed mix | 10.67% | −22.38% | 0.7058 |
+| US market | 15.14% | −34.22% | 0.7058 |
 
-At [five times the assumed trading costs](docs/market-case.md#who-pays-for-trading),
-the daily rule still earned 11.50% a year, above the fixed mix’s 10.67%.
-The study attributes the daily returns to the Kenneth R. French Data
-Library. All three portfolios cover the same 2,198 sessions. Each
-drawdown measures the decline from that portfolio's own peak.
+Each drawdown starts at that portfolio’s own peak. The [market study](docs/market-case.md)
+reports volatility and traces both the original costs and the cost of
+restoring each position after prices move.
 
 <a id="how-much-did-each-portfolio-need-to-recover"></a>
 
@@ -56,8 +61,8 @@ The July 2026 report divided the mean of *total* daily returns by their
 standard deviation and annualized the ratio. Its `sharpe` field gives
 1.04 for the daily rule, 0.90 for the fixed mix and 0.83 for the market.
 
-Subtract the daily cash return first and the two benchmarks tie. The
-fixed mix earns a constant fraction of the market's excess return,
+Subtract the daily cash return and the two benchmarks tie in the
+original comparison. The fixed mix earns a constant fraction of the market's excess return,
 so its mean and standard deviation shrink in the same proportion.
 The daily rule's estimated lead in Sharpe is **0.122**. The paired
 95% interval runs from **−0.240 to +0.478** with blocks averaging
@@ -71,23 +76,25 @@ p-value was 0.4665. The backtest does not establish alpha.
 
 Use Git and Python 3.12 in a fresh directory with a POSIX shell.
 The package named Microalpha on PyPI belongs to another project.
-This checkout selects the source, package metadata and license for a
-revision that can replay the July 2026 study and calculate Sharpe over cash.
+Record the revision printed by `git rev-parse HEAD`. It identifies
+both the verifier and the comparison of trading schedules.
 
 ```bash
 git clone https://github.com/MateoBodon/microalpha.git --filter=blob:none --no-checkout
 cd microalpha
 git sparse-checkout set --no-cone '/src/' '/pyproject.toml' '/LICENSE'
-git checkout --detach 89a31f7ce2705893d5be9ab5c5fa48c9eb417af5
+git checkout --detach origin/main
+git rev-parse HEAD
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
 python -m microalpha verify --help
+python -m microalpha.rebalance --help
 ```
 
-The help should list `--require-market`, `--input` and `--resample-seed`.
-To check a complete report or an authorized local copy of the input,
-follow the [replay instructions](docs/reproducibility.md).
+The [replay instructions](docs/reproducibility.md) cover the original
+report, the [cost and timing checks](docs/reproducibility.md#trading-costs-and-timing)
+and the arithmetic you can verify without daily data.
 
 <a id="separate-simulator"></a>
 
@@ -95,10 +102,6 @@ follow the [replay instructions](docs/reproducibility.md).
 
 The market study reads factor returns directly. For individual stocks,
 a separate simulator sends prices to a strategy and fills its orders.
-
-For stock simulations, repeat the installation in a fresh directory.
-Replace the checkout line with `git checkout --detach origin/main`.
-Record the revision with `git rev-parse HEAD`.
 
 Use the current simulator for orders that span several quotes. The
 old version could buy more shares today if a stock stopped trading
@@ -115,4 +118,6 @@ reports predate checks on prices, stock selection and account balances.
 
 The [MIT license](LICENSE) covers the code. Data providers set their own
 terms. Codex implemented and tested the replay and simulator repairs
-and prepared the accompanying analysis.
+and prepared the cost and timing analysis. The report attributes the
+daily returns to the Kenneth R. French Data Library. See the
+[source notes](docs/limitations.md#sources-and-contributions).

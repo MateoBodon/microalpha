@@ -33,6 +33,104 @@ Applying the same calculation to all three portfolios gives **18.08%**
 for the daily rule, **28.83%** for the fixed mix and **52.02%** for
 the market. Measuring how long recovery took requires the daily paths.
 
+## Trading costs and timing
+
+The [yearly comparison](https://mateobodon.github.io/microalpha/timing/#returns-for-each-part-of-the-backtest) uses nine rows of compound returns.
+The downloadable CSV gives the returns as fractions and the session
+count for each period. It includes all years, even when one is
+excluded on screen.
+
+For a check with only those nine rows, save the CSV beside the script
+and run this with Python 3.12. The calculation compounds each portfolio
+separately and annualizes over the included sessions. It never averages
+the yearly percentage differences.
+
+```python
+import csv
+from math import prod
+
+with open("microalpha-2017-01-04-to-2025-09-30.csv") as f:
+    periods = list(csv.DictReader(f))
+
+for skip in (None, "2017", "2020"):
+    rows = [r for r in periods if r["year"] != skip]
+    n = sum(int(r["sessions"]) for r in rows)
+
+    def annual(field):
+        growth = prod(1 + float(r[field]) for r in rows)
+        return 100 * (growth ** (252 / n) - 1)
+
+    base = annual("fixed_mix")
+    for field in ("next_session", "two_sessions_after_signal"):
+        print(skip or "all", field, round(annual(field) - base, 2))
+```
+
+With all years included, the annualized gaps are +1.04 and +0.53
+percentage points. Without 2017 they are −0.55 and −1.11.
+The chart removes the returns for the chosen dates while preserving
+the positions and charges on the other dates.
+
+### From the daily report
+
+[Install the current source](index.md#install-the-verifier).
+With an authorized local copy of the July report, point `REPORT_DIR`
+to its directory. This command reads the receipt, daily ledger
+and metrics. It prints aggregate results only.
+
+```bash
+python -m microalpha.rebalance "${REPORT_DIR:?Set REPORT_DIR first}"
+```
+
+The [calculation](https://github.com/MateoBodon/microalpha/blob/main/src/microalpha/rebalance.py)
+checks the receipt against its published fingerprint and verifies
+the other two files against that receipt. It uses the recorded weights,
+market and cash returns. It does not refit the signal. The fixed
+weight is 0.625002 in the report. Moving it half a unit in its last
+decimal place in either direction leaves the displayed results unchanged.
+
+Each account starts in cash and pays for its first purchase. The
+stock weight after a trade must be a fraction of what is left after
+paying the fee. Let `b` be the stock weight just before trading, `w`
+the target and `q` the absolute stock trade per dollar of opening wealth.
+If `c(q)` is the [cost](market-case.md#who-pays-for-trading) as a fraction
+of that wealth, the trade must satisfy
+
+```text
+q = |w × (1 − c(q)) − b|
+```
+
+The calculation starts with no fee, updates the trade and fee together
+and checks that they agree. The stock earns the market return.
+The balance earns the cash return or pays it on borrowing, plus any
+funding premium. After the close, divide the stock value by the
+new total value to find the next starting weight. There is no final
+liquidation. This follows the [self-financing constraint in section 2.5
+of Boyd and colleagues](https://web.stanford.edu/~boyd/papers/pdf/cvx_portfolio.pdf).
+
+The [cost comparison](market-case.md#trading-after-a-price-move) uses
+a fixed $1 million reference size for impact. The output also reports
+the results with size tied to current wealth, with no charge for
+entering the initial positions, with five times the trading costs,
+and with borrowing premiums of 100 and 300 basis points per year.
+The premium applies only to amounts borrowed and uses 252 sessions
+per year.
+
+### Comparing schedules
+
+The timing check begins one session later so that both schedules
+have a recorded target. It starts each account in cash again on that
+date. The `timing` section contains the returns by period and a separate
+`fresh_start` result with a new opening trade at the close preceding
+the first return of 2018.
+For the first year, `opening_year` reports stock exposure and the
+effect of limiting the rule to the cash available.
+
+The intervals for the annual return gaps use the [same resampling method](#sharpe-over-cash-for-the-21-session-rule)
+as the Sharpe comparison, applied to the shorter common history.
+Each draw compounds the three realized paths over the same sampled
+dates. Each return keeps its original position. The exercise does not repeat the
+search for a strategy.
+
 ## With the original report
 
 [Install the verifier](index.md#install-the-verifier) and set

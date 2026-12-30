@@ -8,6 +8,9 @@ theme:
     - content.code.copy
 extra_css:
   - assets/reading.css
+  - assets/timing.css
+extra_javascript:
+  - assets/timing.js
 docs_dir: docs
 # Keep the build closed to new files by default. Omitting a path from nav
 # alone leaves historical articles, exports and generated readers accessible.
@@ -15,6 +18,9 @@ exclude_docs: |
   **
   !/index.md
   !/market-case.md
+  !/timing.md
+  !/assets/timing.css
+  !/assets/timing.js
   !/reproducibility.md
   !/api.md
   !/architecture.md
@@ -37,6 +43,7 @@ exclude_docs: |
   !/assets/javascripts/workers/search.*.min.js
 # Keep earlier links to the method notes working without crowding the menu.
 not_in_nav: |
+  /timing.md
   /leakage-safety.md
   /rolling-accounts.md
   /examples.md

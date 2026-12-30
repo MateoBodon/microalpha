@@ -4,7 +4,7 @@ Use `verify_artifact_dir` when you need to compare individual fields or
 check several reports. Pass `require_market=True` so a directory of
 files with matching hashes cannot pass in place of a market report.
 
-These examples use the [pinned verifier](index.md#install-the-verifier).
+These examples use the [verifier](index.md#install-the-verifier).
 Keep all reports and source files on private storage and use only
 copies you have permission to process.
 

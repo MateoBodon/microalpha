@@ -1,10 +1,12 @@
 # Excess returns and factor exposure<span id="which-return-did-the-comparison-use"></span>
 
-The fixed mix holds about 62.5% of its value in the market. Above
-cash it earns the same fraction of the market's excess return each
-day. This lowers its volatility while leaving its
+In the July 2026 report, the fixed mix holds 62.5% in stocks and
+pays no trading costs. Each day it earns 62.5% of the market’s
+excess return over cash. Its mean excess return and volatility
+fall in the same proportion, leaving its
 [Sharpe ratio over cash](market-case.md#why-both-benchmarks-have-the-same-sharpe)
-unchanged.
+unchanged. Charging to restore the weight after prices move
+[breaks that exact equality](market-case.md#trading-after-a-price-move).
 
 A factor regression measures something else. Regressing that fixed
 portfolio's excess return on the market excess return would recover

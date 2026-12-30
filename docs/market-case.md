@@ -4,7 +4,8 @@ A portfolio can soften a market decline simply by holding more cash.
 In this backtest the worst loss fell from **34.22%** for the US market
 to **22.38%** for a fixed mix of stocks and cash. Adjusting the stock
 weight each day brought the worst loss down to **15.31%**. The daily
-rule also earned more than the fixed mix, even after paying to trade.
+rule also earned more than the fixed mix. The [return advantage depended
+on 2017](timing.md), when the rule often borrowed to hold more stock.
 
 | January 2017 to September 2025 | Daily target | Fixed mix | US market |
 | --- | ---: | ---: | ---: |
@@ -52,8 +53,9 @@ rebound immediately, the portfolio participates at the lower weight.
 </details>
 
 <a id="who-pays-for-trading"></a>
+<a id="trading-costs"></a>
 
-## Trading costs
+## Trading costs in the July report
 
 Annual compound return fell from **11.84%** before costs to **11.77%**
 after costs. Charging five times as much lowered it to **11.50%**.
@@ -83,6 +85,42 @@ daily charges gives **6.2 basis points per year**. Compounding the
 gross and net returns separately gives a gap of **6.95 basis points** in
 annual return. Each charge changes the capital that earns the following returns.
 
+## Trading after a price move
+
+A fixed weight still takes work to maintain. Start with $50 in stock
+and $50 in cash. If the stock rises to $60 and cash stays at $50,
+a 50% target now calls for $55 of stock before fees. Counting only
+changes in the target misses the sale.
+
+The second calculation charges every portfolio for its opening trade
+and for the stock needed to restore its target after prices move.
+It uses the July report’s commission, spread and impact rates.
+On the same 2,198 dates, the daily portfolio traded **7.35 times**
+its value per year and the fixed mix traded **0.54 times**.
+Their annual charges came to 6.41 and 0.46 basis points.
+
+| After trading costs | Annual return | Worst drawdown |
+| --- | ---: | ---: |
+| Daily rule | 11.77% | −15.31% |
+| Fixed mix | 10.66% | −22.38% |
+| Monthly rebalancing to the fixed weight | 10.55% | −22.17% |
+| Daily rule without borrowing | 11.22% | −14.39% |
+
+Trading less often did little to close the gap in drawdowns.
+The monthly portfolio restored its stock weight before each month’s
+first close-to-close return and let it drift between trades. The last
+row keeps the daily rule but caps its stock allocation at 100%.
+In this period, giving up leverage reduced both the worst loss
+and the compound return.
+
+Borrowing at three percentage points above cash reduced the daily
+rule’s annual return to 11.48%. The fixed mix never borrowed.
+[Waiting one extra session](timing.md#waiting-one-more-session)
+cut the rule's lead over the fixed mix roughly in half on the dates
+available to both schedules.
+
+[Check how trades are financed](reproducibility.md#trading-costs-and-timing)
+
 <a id="why-both-benchmarks-have-the-same-sharpe"></a>
 
 ## Sharpe ratios and cash
@@ -104,9 +142,17 @@ Fixed Sharpe  = √252 × w × mean(x) / (w × sample_sd(x))
 The two benchmarks therefore have the same Sharpe over cash, **0.7058**.
 The daily rule’s [market exposure](factors.md) varies, so its Sharpe can differ.
 
-<a id="how-uncertain-is-the-difference"></a>
+Once the fixed mix pays to rebalance, it no longer earns a constant
+multiple of the market’s excess return. The two ratios over cash
+separate slightly, to 0.7054 for the fixed mix and 0.7057 for the
+market. The daily rule’s ratio is 0.8273. Its estimated advantage
+over the fixed mix still has a wide 95% interval, from −0.240 to
++0.479 with blocks averaging 15 sessions.
 
-## Uncertainty in the Sharpe comparison
+<a id="how-uncertain-is-the-difference"></a>
+<a id="uncertainty-in-the-sharpe-comparison"></a>
+
+## Uncertainty in the original comparison
 
 The daily rule’s Sharpe ratio over cash was **0.122 higher** than
 the ratio for either benchmark. All three confidence intervals for

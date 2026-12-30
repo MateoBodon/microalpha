@@ -9,6 +9,15 @@ commands:
 
 # Current Results
 
+## Volatility targeting over different periods
+
+Charging both portfolios to rebalance left the difference in worst
+drawdowns at 7.07 percentage points. In the [comparison of trading schedules](../docs/timing.md),
+the daily rule gained 1.04 points a year over the fixed mix. A one-session
+delay reduced that gap to 0.53 points. Starting afresh in 2018 put the
+fixed mix ahead. The [calculation](../docs/agent_runs/20261230_185409_ticket-107_rebalancing/RESULTS.md)
+uses the original reported positions and returns.
+
 ## Orders near the end of a sample
 
 If a stock’s history ended before a split order finished, earlier
